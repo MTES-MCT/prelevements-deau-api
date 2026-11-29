@@ -8,7 +8,7 @@ import {argv} from 'node:process'
 import {chain, keyBy} from 'lodash-es'
 import {ObjectId} from 'mongodb'
 
-import got from 'got'
+import {downloadFile} from '../lib/services/download-file.js'
 import mongo from '../lib/util/mongo.js'
 import {readDataFromCsvFile} from '../lib/import/csv.js'
 import {getCommune} from '../lib/util/cog.js'
@@ -244,7 +244,7 @@ async function importPreleveurs(preleveurs, codeTerritoire, nomTerritoire) {
 
     const {insertedCount} = await bulkInsertPreleveurs(
       codeTerritoire,
-      preleveurs.map(preleveur => preparePreleveur(preleveur))
+      preleveurs
     )
     console.log(
       '\u001B[32;1m%s\u001B[0m',
@@ -253,7 +253,7 @@ async function importPreleveurs(preleveurs, codeTerritoire, nomTerritoire) {
   }
 }
 
-async function importDocuments(csvData, folderPath, codeTerritoire) {
+async function prepareDocuments(csvData, codeTerritoire) {
   console.log(
     '\n\u001B[35;1;4m%s\u001B[0m',
     '=> Import des documents dans la collection documents'
@@ -273,10 +273,6 @@ async function importDocuments(csvData, folderPath, codeTerritoire) {
     console.log('\u001B[33m%s\u001B[0m', '⚠️  SKIP_DOCUMENT_UPLOAD activé - Les documents ne seront pas uploadés vers S3')
     return
   }
-
-  console.log('\n=> Nettoyage de la collection documents...')
-  await bulkDeleteDocuments(codeTerritoire)
-  console.log('...Ok !')
 
   // Préparer les documents avec leurs préleveurs
   const documentsToInsert = []
@@ -306,8 +302,12 @@ async function importDocuments(csvData, folderPath, codeTerritoire) {
     const url = `${process.env.S3_PUBLIC_URL}/document/${nom_fichier}`
     let buffer
     try {
-      buffer = await got(url).buffer()
+      buffer = await downloadFile(url)
     } catch (error) {
+      if (error.statusCode === 413) {
+        throw error
+      }
+
       console.error(`Erreur avec le document ${nom_fichier} : ${error.message}`)
       fichiersIntrouvables.push(nom_fichier)
       continue
@@ -315,14 +315,16 @@ async function importDocuments(csvData, folderPath, codeTerritoire) {
 
     // Créer un document par préleveur (duplication)
     for (const currentPreleveurId of beneficiaireIds) {
-      const preleveur = await mongo.db.collection('preleveurs').findOne({id_preleveur: currentPreleveurId})
+      let preleveurObjectId = getPreleveurId(currentPreleveurId)
+      if (csvData.preleveurs.length === 0) {
+        const preleveur = await mongo.db.collection('preleveurs').findOne({territoire: codeTerritoire, id_preleveur: currentPreleveurId})
+        preleveurObjectId = preleveur?._id
+      }
 
-      if (!preleveur) {
+      if (!preleveurObjectId) {
         console.warn(`Préleveur ${currentPreleveurId} introuvable pour le document ${nom_fichier}`)
         continue
       }
-
-      const preleveurObjectId = preleveur._id
 
       // Upload vers S3 (idempotent avec hash)
 
@@ -364,14 +366,6 @@ async function importDocuments(csvData, folderPath, codeTerritoire) {
     }
   }
 
-  if (documentsToInsert.length > 0) {
-    const {insertedCount} = await bulkInsertDocuments(codeTerritoire, documentsToInsert)
-    console.log(
-      '\u001B[32;1m%s\u001B[0m',
-      `\n=> ${insertedCount} documents insérés dans la collection documents\n`
-    )
-  }
-
   if (fichiersIntrouvables.length > 0) {
     // eslint-disable-next-line unicorn/no-console-spaces
     console.log('Fichiers introuvables : ', fichiersIntrouvables)
@@ -382,6 +376,22 @@ async function importDocuments(csvData, folderPath, codeTerritoire) {
   }
 
   console.log()
+  return documentsToInsert
+}
+
+async function importDocuments(documentsToInsert, codeTerritoire) {
+  if (!documentsToInsert) {
+    return
+  }
+
+  await bulkDeleteDocuments(codeTerritoire)
+  if (documentsToInsert.length > 0) {
+    const {insertedCount} = await bulkInsertDocuments(codeTerritoire, documentsToInsert)
+    console.log(
+      '\u001B[32;1m%s\u001B[0m',
+      `\n=> ${insertedCount} documents insérés dans la collection documents\n`
+    )
+  }
 }
 
 async function importPoints(points, codeTerritoire, nomTerritoire) {
@@ -822,22 +832,25 @@ async function importData(folderPath, codeTerritoire) {
       `${folderPath}/exploitation-serie.csv`,
       EXPLOITATIONS_SERIES_DEFINITION,
       false
-    ).catch(() => []), // Optionnel, peut ne pas exister
+    ),
     series: await readDataFromCsvFile(
       `${folderPath}/serie-donnees.csv`,
       SERIES_DEFINITION,
       false
-    ).catch(() => []), // Optionnel, peut ne pas exister
+    ),
     resultatsSuivi: await readDataFromCsvFile(
       `${folderPath}/resultat-suivi.csv`,
       RESULTATS_SUIVI_DEFINITION,
       false
-    ).catch(() => []) // Optionnel, peut ne pas exister
+    )
   }
   console.log('\u001B[32;1m%s\u001B[0m', '=> Fichiers CSV chargés en mémoire\n')
 
-  await importPreleveurs(csvData.preleveurs, codeTerritoire, validTerritoire.nom)
-  await importDocuments(csvData, folderPath, codeTerritoire)
+  // Analyser les pièces avant le premier remplacement de collection MongoDB.
+  const preleveurs = csvData.preleveurs.map(preleveur => preparePreleveur(preleveur))
+  const documentsToInsert = await prepareDocuments(csvData, codeTerritoire)
+  await importPreleveurs(preleveurs, codeTerritoire, validTerritoire.nom)
+  await importDocuments(documentsToInsert, codeTerritoire)
   await importPoints(csvData.points, codeTerritoire, validTerritoire.nom)
   await importExploitations(csvData, codeTerritoire, validTerritoire.nom)
   await importRegles(csvData, codeTerritoire)

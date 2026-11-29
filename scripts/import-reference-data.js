@@ -15,13 +15,7 @@ import {
 } from '../lib/import/mapping.js'
 import {readDataFromCsvFile} from '../lib/import/csv.js'
 
-async function importBss(filePath) {
-  const bss = await readDataFromCsvFile(
-    `${filePath}/bss.csv`,
-    BSS_DEFINITION,
-    false
-  )
-
+async function importBss(bss) {
   console.log('=> Nettoyage de la collection bss...')
   await mongo.db.collection('bss').deleteMany()
   console.log('...Ok !')
@@ -36,20 +30,8 @@ async function importBss(filePath) {
   }
 }
 
-async function importBnpe(filePath) {
-  const ouvrageBnpe = await readDataFromCsvFile(
-    `${filePath}/ouvrage-bnpe.csv`,
-    OUVRAGE_BNPE_DEFINITION,
-    false
-  )
-
+async function importBnpe(ouvrageBnpe, bnpe) {
   const ouvragesByKey = keyBy(ouvrageBnpe, 'code_point_referent')
-
-  const bnpe = await readDataFromCsvFile(
-    `${filePath}/bnpe.csv`,
-    BNPE_DEFINITION,
-    false
-  )
 
   console.log('=> Nettoyage de la collection bnpe...')
   await mongo.db.collection('bnpe').deleteMany()
@@ -69,13 +51,7 @@ async function importBnpe(filePath) {
   }
 }
 
-async function importLibellesCommunes(filePath) {
-  const communes = await readDataFromCsvFile(
-    `${filePath}/commune.csv`,
-    LIBELLES_DEFINITION,
-    false
-  )
-
+async function importLibellesCommunes(communes) {
   console.log('=> Nettoyage de la collection communes...')
   await mongo.db.collection('communes').deleteMany()
   console.log('...Ok !')
@@ -90,13 +66,7 @@ async function importLibellesCommunes(filePath) {
   }
 }
 
-async function importMeContinentalesBV(filePath) {
-  const meContinentalesBv = await readDataFromCsvFile(
-    `${filePath}/me-continentales-bv.csv`,
-    ME_CONTINENTALES_BV_DEFINITION,
-    false
-  )
-
+async function importMeContinentalesBV(meContinentalesBv) {
   console.log('=> Nettoyage de la collection me_continentales_bv...')
   await mongo.db.collection('me_continentales_bv').deleteMany()
   console.log('...Ok !')
@@ -111,13 +81,7 @@ async function importMeContinentalesBV(filePath) {
   }
 }
 
-async function importBvBdCarthage(filePath) {
-  const bvBdCarthage = await readDataFromCsvFile(
-    `${filePath}/bv-bdcarthage.csv`,
-    BV_BDCARTHAGE_DEFINITION,
-    false
-  )
-
+async function importBvBdCarthage(bvBdCarthage) {
   console.log('=> Nettoyage de la collection bv_bdcarthage...')
   await mongo.db.collection('bv_bdcarthage').deleteMany()
   console.log('...Ok !')
@@ -132,13 +96,7 @@ async function importBvBdCarthage(filePath) {
   }
 }
 
-async function importMeso(filePath) {
-  const meso = await readDataFromCsvFile(
-    `${filePath}/meso.csv`,
-    MESO_DEFINITION,
-    false
-  )
-
+async function importMeso(meso) {
   console.log('=> Nettoyage de la collection meso...')
   await mongo.db.collection('meso').deleteMany()
   console.log('...Ok !')
@@ -165,14 +123,23 @@ async function importReferentiel(folderPath) {
 
   console.log('\n\u001B[35;1;4m%s\u001B[0m', '=> Importation des données référentielles')
 
+  // Vérifier toutes les entrées avant de remplacer les collections de référence.
+  const bss = await readDataFromCsvFile(`${folderPath}/bss.csv`, BSS_DEFINITION, false)
+  const ouvrageBnpe = await readDataFromCsvFile(`${folderPath}/ouvrage-bnpe.csv`, OUVRAGE_BNPE_DEFINITION, false)
+  const bnpe = await readDataFromCsvFile(`${folderPath}/bnpe.csv`, BNPE_DEFINITION, false)
+  const communes = await readDataFromCsvFile(`${folderPath}/commune.csv`, LIBELLES_DEFINITION, false)
+  const meContinentalesBv = await readDataFromCsvFile(`${folderPath}/me-continentales-bv.csv`, ME_CONTINENTALES_BV_DEFINITION, false)
+  const bvBdCarthage = await readDataFromCsvFile(`${folderPath}/bv-bdcarthage.csv`, BV_BDCARTHAGE_DEFINITION, false)
+  const meso = await readDataFromCsvFile(`${folderPath}/meso.csv`, MESO_DEFINITION, false)
+
   await mongo.connect()
 
-  await importBss(folderPath)
-  await importBnpe(folderPath)
-  await importLibellesCommunes(folderPath)
-  await importMeContinentalesBV(folderPath)
-  await importBvBdCarthage(folderPath)
-  await importMeso(folderPath)
+  await importBss(bss)
+  await importBnpe(ouvrageBnpe, bnpe)
+  await importLibellesCommunes(communes)
+  await importMeContinentalesBV(meContinentalesBv)
+  await importBvBdCarthage(bvBdCarthage)
+  await importMeso(meso)
 
   await mongo.disconnect()
 }

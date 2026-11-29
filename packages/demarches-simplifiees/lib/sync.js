@@ -1,7 +1,6 @@
 /* eslint-disable no-await-in-loop */
 
 import hashObject from 'hash-object'
-import got from 'got'
 
 import {fetchData} from './graphql/request.js'
 import {transformUrlsDeep, getAttachmentObjectKey} from './files.js'
@@ -34,17 +33,19 @@ async function computeHash(dossier) {
   return hashObject(dossier, {algorithm: 'sha256'}).slice(0, 7)
 }
 
-export async function downloadAndStore(originalUrl, objectKey, {s3}) {
+async function downloadAndStore(originalUrl, objectKey, {s3, downloadAndScan}) {
   if (await s3.objectExists(objectKey)) {
     return
   }
 
-  const buffer = await got(originalUrl).buffer()
+  const buffer = await downloadAndScan(originalUrl)
   await s3.uploadObject(objectKey, buffer)
 }
 
 class SyncProcess {
-  constructor(demarcheNumber, {s3, onDossier}) {
+  constructor(demarcheNumber, {s3, onDossier, downloadAndScan, fetchDossiers}) {
+    this.downloadAndScan = downloadAndScan
+    this.fetchDossiers = fetchDossiers
     this.demarcheNumber = demarcheNumber
     this.s3 = s3
     this.onDossier = onDossier || (() => {
@@ -57,7 +58,8 @@ class SyncProcess {
   async exec() {
     await this.initDatabase()
 
-    for await (const rawDossier of fetchDossiersGenerator(this.demarcheNumber)) {
+    let failedDossiers = 0
+    for await (const rawDossier of this.fetchDossiers(this.demarcheNumber)) {
       const {pdf, ...rest} = rawDossier
       const attachmentsCollector = new Map()
       const dossier = transformUrlsDeep(rest, attachmentsCollector)
@@ -77,24 +79,26 @@ class SyncProcess {
         continue
       }
 
-      this.database.set(dossier.number, dbEntry)
-      this.databaseChanges++
+      try {
+        for (const [storageKey, fileEntry] of attachmentsCollector.entries()) {
+          if (existingEntry?.attachments.includes(storageKey)) {
+            continue
+          }
 
-      // Store new attachments
-
-      for (const [storageKey, fileEntry] of attachmentsCollector.entries()) {
-        // Check if attachment already exists
-        if (existingEntry && existingEntry.attachments.includes(storageKey)) {
-          continue
+          const objectKey = getAttachmentObjectKey(this.demarcheNumber, dossier.number, storageKey)
+          await downloadAndStore(fileEntry.url, objectKey, this)
+        }
+      } catch (error) {
+        // La prochaine synchronisation reprendra ce dossier, y compris les pièces déjà transférées.
+        // Ne pas journaliser l'URL signée ou le contenu du document.
+        console.error(`Démarche ${this.demarcheNumber}, dossier ${dossier.number} : pièce jointe non importée (statut ${error.statusCode ?? 'inconnu'}).`)
+        if (error.statusCode === 503) {
+          await this.saveDatabase()
+          throw error
         }
 
-        const objectKey = getAttachmentObjectKey(this.demarcheNumber, dossier.number, storageKey)
-
-        try {
-          await downloadAndStore(fileEntry.url, objectKey, {s3: this.s3})
-        } catch (error) {
-          console.error(`[dossier: ${dossier.number}] Erreur lors du téléchargement de la pièce jointe : ${fileEntry.filename}`, error)
-        }
+        failedDossiers++
+        continue
       }
 
       await writeDossier(this.s3, this.demarcheNumber, dossier)
@@ -109,15 +113,18 @@ class SyncProcess {
               this.s3.deleteObject(getAttachmentObjectKey(this.demarcheNumber, dossier.number, storageKey), true)))
       }
 
-      // Intermediary save
+      await this.onDossier({...dbEntry, dossier, isUpdated: true})
+      this.database.set(dossier.number, dbEntry)
+      this.databaseChanges++
       if (this.databaseChanges > 20) {
         await this.saveDatabase()
       }
-
-      await this.onDossier({...dbEntry, dossier, isUpdated: true})
     }
 
     await this.saveDatabase()
+    if (failedDossiers > 0) {
+      throw new Error(`${failedDossiers} dossier(s) de la démarche ${this.demarcheNumber} à reprendre après un échec d’import de pièce jointe.`)
+    }
   }
 
   async initDatabase() {
@@ -129,8 +136,10 @@ class SyncProcess {
       for (const dossier of dossiers) {
         this.database.set(dossier.number, dossier)
       }
-    } catch {
-      // En l'absence de base, conserver la carte vide initialisée plus haut.
+    } catch (error) {
+      if (error.name !== 'NoSuchKey' && error.name !== 'NotFound' && error.$metadata?.httpStatusCode !== 404) {
+        throw error
+      }
     }
 
     this.databaseChanges = 0
@@ -149,7 +158,11 @@ class SyncProcess {
   }
 }
 
-export async function sync(demarcheNumber, {s3, onDossier} = {}) {
-  const process = new SyncProcess(demarcheNumber, {s3, onDossier})
+export async function sync(demarcheNumber, {s3, onDossier, downloadAndScan, fetchDossiers = fetchDossiersGenerator} = {}) {
+  if (typeof downloadAndScan !== 'function') {
+    throw new TypeError('Le téléchargement des pièces jointes nécessite une analyse antivirus.')
+  }
+
+  const process = new SyncProcess(demarcheNumber, {s3, onDossier, downloadAndScan, fetchDossiers})
   await process.exec()
 }

@@ -3,13 +3,10 @@
 import 'dotenv/config'
 
 import path from 'node:path'
-import {createWriteStream} from 'node:fs'
-import {mkdir} from 'node:fs/promises'
+import {mkdir, mkdtemp, rename, rm, writeFile} from 'node:fs/promises'
 import process from 'node:process'
 import {fileURLToPath} from 'node:url'
-import {pipeline} from 'node:stream/promises'
-
-import got from 'got'
+import {downloadAndScanFile} from '../lib/services/download-file.js'
 
 const {CSV_SOURCE_URL} = process.env
 
@@ -39,23 +36,20 @@ const dataDir = path.join(__dirname, '..', 'data')
 
 await mkdir(dataDir, {recursive: true})
 
-async function downloadFile(url, filename) {
-  const filePath = path.join(dataDir, filename)
-  const fileStream = createWriteStream(filePath)
-
-  await pipeline(
-    got.stream(url),
-    fileStream
-  )
-
-  console.log(`Téléchargement terminé : ${filePath}`)
-}
-
+// Préparer le lot hors des chemins d'import pour conserver les CSV précédents en cas de refus.
+const staging = await mkdtemp(path.join(dataDir, '.csv-'))
 try {
-  await Promise.all(
-    filenames.map(filename => downloadFile(`${CSV_SOURCE_URL}/${filename}`, filename))
-  )
-} catch (error) {
-  console.error('Échec du téléchargement :', error.message)
-  process.exit(1)
+  for (const filename of filenames) {
+    // eslint-disable-next-line no-await-in-loop
+    const buffer = await downloadAndScanFile(`${CSV_SOURCE_URL}/${filename}`)
+    // eslint-disable-next-line no-await-in-loop
+    await writeFile(path.join(staging, filename), buffer)
+  }
+
+  for (const filename of filenames) {
+    // eslint-disable-next-line no-await-in-loop
+    await rename(path.join(staging, filename), path.join(dataDir, filename))
+  }
+} finally {
+  await rm(staging, {recursive: true, force: true})
 }
