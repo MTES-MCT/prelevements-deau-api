@@ -83,3 +83,25 @@ Les tests locaux sont autonomes :
 node --test deploy/antivirus/*.checks.mjs deploy/antivirus/scanner/*.checks.mjs
 node deploy/antivirus/scanner/smoke.mjs IMAGE_IDENTIFIEE_PAR_DIGEST
 ```
+
+## La Réunion sur Scalingo
+
+L’API et le worker partagent les trois variables du scanner dédié à La Réunion.
+`CLAMAV_URL` contient l’origine HTTPS du conteneur. `CLAMAV_SCW_AUTH_TOKEN`
+autorise l’appel au conteneur privé et `CLAMAV_INVOKE_TOKEN` authentifie l’API
+auprès du moteur. Pour renouveler la clé d’invocation Scaleway, vérifier une
+nouvelle clé limitée à ce conteneur, la configurer sur l’API Scalingo, tester
+un fichier sain et EICAR, puis révoquer l’ancienne. Le déploiement initial utilise
+un jeton révocable propre au conteneur. Une clé IAM dédiée avec la permission
+d’invocation restreinte à ce conteneur peut le remplacer dans la même variable.
+
+Les nouveaux documents et pièces jointes sont analysés avant écriture. Le
+scanner peut s’arrêter au repos. Le dépôt interactif limite chaque tentative
+à 15 secondes. Si le scanner se réveille, l’API renvoie le code
+`ANTIVIRUS_UNAVAILABLE` avant écriture. Les imports en arrière-plan disposent
+de trois minutes. Les dossiers incomplets restent à reprendre à la prochaine
+synchronisation.
+
+Le workflow quotidien sur la branche par défaut actualise aussi ce quatrième
+scanner. Pour lancer une mise à jour isolée, exécuter le workflow
+`antivirus.yml` sur cette branche en cochant `reunion_only`.
