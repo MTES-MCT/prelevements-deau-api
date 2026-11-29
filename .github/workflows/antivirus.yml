@@ -121,3 +121,23 @@ jobs:
           path: .artifacts/antivirus/
           if-no-files-found: warn
           retention-days: 14
+
+  deploy-reunion:
+    name: Refresh the Réunion scanner
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.22.3'
+      - name: Update only the existing Réunion scanner image
+        env:
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SCW_DEFAULT_PROJECT_ID: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
+          CLAMAV_REUNION_NAMESPACE_ID: ${{ vars.CLAMAV_REUNION_NAMESPACE_ID }}
+          IMAGE_REF: rg.fr-par.scw.cloud/prelevements-deau-api/upload-antivirus@${{ needs.image.outputs.digest }}
+        run: node deploy/antivirus/refresh-reunion.mjs
