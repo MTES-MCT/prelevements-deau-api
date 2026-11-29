@@ -2,6 +2,11 @@ name: Refresh and deploy upload antivirus
 
 on:
   workflow_dispatch:
+    inputs:
+      reunion_only:
+        description: Déployer uniquement le scanner de La Réunion
+        type: boolean
+        default: false
   schedule:
     - cron: '23 4 * * *'
 
@@ -84,6 +89,7 @@ jobs:
           retention-days: 14
 
   deploy:
+    if: ${{ !inputs.reunion_only }}
     name: Deploy validated scanner (${{ matrix.environment }})
     needs: image
     runs-on: ubuntu-24.04
