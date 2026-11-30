@@ -59,6 +59,11 @@ enum ChunkCalculationStrategy {
   METER
 }
 
+enum ChunkUsageRole {
+  PRIMARY
+  SECONDARY
+}
+
 model Chunk {
   compteurId String? @db.Uuid
   compteur Compteur? @relation(fields: [compteurId], references: [id], onDelete: Restrict)
@@ -96,7 +101,12 @@ model Chunk {
   collecteur       Declarant? @relation("ChunkCollecteur", fields: [collecteurUserId], references: [userId], onDelete: SetNull)
 
   usageId String         @db.Uuid
-  usage   SandreWaterUse @relation(fields: [usageId], references: [id], onDelete: Restrict)
+  usage   SandreWaterUse @relation("DeclaredChunkUsage", fields: [usageId], references: [id], onDelete: Restrict)
+
+  /// Attribution analytique au rattachement. NULL conserve le code déclaré quand le rôle est inconnu.
+  usageRole         ChunkUsageRole?
+  attributedUsageId String?         @db.Uuid
+  attributedUsage   SandreWaterUse? @relation("AttributedChunkUsage", fields: [attributedUsageId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   instructionStatus            ChunkInstructionStatus @default(PENDING)
   instructedAt                 DateTime?

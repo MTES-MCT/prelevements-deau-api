@@ -26,7 +26,8 @@ model SandreWaterUse {
   updatedAt                  DateTime                                  @updatedAt
   exploitations              DeclarantPointPrelevement[]
   secondaryExploitationLinks DeclarantPointPrelevementSecondaryUsage[]
-  chunks                     Chunk[]
+  chunks                     Chunk[] @relation("DeclaredChunkUsage")
+  attributedChunks           Chunk[] @relation("AttributedChunkUsage")
   meterAllocationVersions    MeterAllocationVersion[]
 
   @@index([kind])

@@ -2802,6 +2802,20 @@ paths:
           name: year
           schema: {type: integer, minimum: 2000}
         - in: query
+          name: origin
+          description: >-
+            Active les deux graphiques territoriaux par origine. Fournir auto pour
+            l’origine renseignée de plus fort volume, un code du référentiel ou
+            NON_RENSEIGNEE. Une origine absente du périmètre revient au choix automatique.
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/PointOrigin'
+              - {type: string, enum: [auto, NON_RENSEIGNEE]}
+        - in: query
+          name: flowType
+          description: Flux des graphiques par origine. Les années disponibles couvrent la zone.
+          schema: {type: string, enum: [PRELEVEMENT, REJET], default: PRELEVEMENT}
+        - in: query
           name: waterBodyTypes
           schema: {type: string}
         - in: query
@@ -6859,7 +6873,49 @@ components:
           items: {type: string}
         metrics: {type: object, additionalProperties: true}
         registeredPrelevements: {type: object, additionalProperties: true}
-        volumesByUsage: {type: object, additionalProperties: true}
+        volumesByUsage:
+          type: object
+          description: >-
+            Sans origin, conserve le graphique historique par type de milieu. Avec
+            origin, les barres détaillent les sous-usages de selectedOrigin et les
+            courbes couvrent séparément chaque origine du territoire. Une mesure
+            égale à zéro est présente. Une période sans observation est absente.
+          properties:
+            selectedYear: {type: [integer, 'null']}
+            yearOptions: {type: array, items: {type: integer}}
+            flowType: {type: string, enum: [PRELEVEMENT, REJET]}
+            selectedOrigin: {type: [string, 'null']}
+            originOptions:
+              type: array
+              items:
+                type: object
+                required: [code, label, color]
+                properties:
+                  code: {type: string}
+                  label: {type: string}
+                  color: {type: string}
+            byOrigin:
+              type: array
+              items:
+                type: object
+                required: [code, months, days, coarsePeriods, volumeWithoutMonthlyDetail]
+                properties:
+                  code: {type: string}
+                  months: {type: array, items: {$ref: '#/components/schemas/DashboardDatedVolume'}}
+                  days: {type: array, items: {$ref: '#/components/schemas/DashboardDatedVolume'}}
+                  coarsePeriods:
+                    type: array
+                    description: Périodes inclusives durant lesquelles le détail journalier est indisponible.
+                    items:
+                      type: object
+                      required: [start, end]
+                      properties:
+                        start: {type: string, format: date}
+                        end: {type: string, format: date}
+                  volumeWithoutMonthlyDetail:
+                    type: [number, 'null']
+                    description: Somme des volumes à cheval sur plusieurs mois, affectés une fois à l’année de début.
+            charts: {type: object, additionalProperties: true}
         points:
           type: array
           items: {type: object, additionalProperties: true}
@@ -6868,6 +6924,12 @@ components:
             - type: array
               items: {type: object, additionalProperties: true}
             - type: 'null'
+    DashboardDatedVolume:
+      type: object
+      required: [date, volume]
+      properties:
+        date: {type: string, format: date}
+        volume: {type: number, description: Volume en mètres cubes.}
     DashboardWaterResourceStation:
       type: object
       required: [id, type, label, stationCode, details, zones, sync, values]
