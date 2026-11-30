@@ -1,0 +1,19 @@
+{
+  "COURS_EAU": "Cours d’eau",
+  "SOURCE": "Source",
+  "COMPENSATION": "Compensation",
+  "CANAL_DIRECT": "Canal direct",
+  "CANAL_REPRISE": "Canal reprise",
+  "CANAL_SIPHON": "Canal siphon",
+  "NAPPE_ACCOMPAGNEMENT_ETUDE": "Nappe d’accompagnement définie par une étude",
+  "NAPPE_ACCOMPAGNEMENT_TAMPON": "Nappe d’accompagnement non définie par une étude (tampon)",
+  "NAPPE_DECONNECTEE_BRGM": "Nappe déconnectée définie par le BRGM avec un volume associé",
+  "NAPPE_DECONNECTEE_NON_BRGM": "Nappe déconnectée non définie par le BRGM",
+  "NAPPE_PROFONDE": "Nappe profonde",
+  "PLAN_EAU": "Plan d’eau",
+  "AEP": "AEP",
+  "RESEAU_HYDROELECTRIQUE": "Réseau hydroélectrique",
+  "DRAIN": "Drain",
+  "NAPPE": "Nappe",
+  "NAPPE_ACCOMPAGNEMENT": "Nappe d’accompagnement"
+}

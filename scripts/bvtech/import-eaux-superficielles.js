@@ -1,3 +1,4 @@
+import {parsePointOrigin} from '../../lib/constants/point-origins.js'
 import '../../lib/config/env.js'
 
 import ExcelJS from 'exceljs'
@@ -730,12 +731,16 @@ function buildNormalizedPointPayload(row) {
   const communeCode = rowCell(row, NORMALIZED_POINT_COLUMNS.codeINSEE)
   const resourceName = rowCell(row, NORMALIZED_POINT_COLUMNS.resourceName)
 
+  const sourceOrigin = rowCell(row, NORMALIZED_POINT_COLUMNS.nature)
+  const nature = sourceOrigin ? parsePointOrigin(sourceOrigin) : 'COURS_EAU'
+  if (!nature) throw new Error(`Origine de prélèvement inconnue pour le point ${sourceId} : ${sourceOrigin}`)
+
   return {
     sourceId,
     name,
     waterBodyType: rowCell(row, NORMALIZED_POINT_COLUMNS.waterBodyType) ?? 'SUPERFICIELLE',
     flowType: 'PRELEVEMENT',
-    nature: rowCell(row, NORMALIZED_POINT_COLUMNS.nature) ?? 'COURS_EAU',
+    nature,
     withdrawalType: rowCell(row, NORMALIZED_POINT_COLUMNS.withdrawalType) ?? 'CONTINENTAL',
     coordinates: {
       type: 'Point',

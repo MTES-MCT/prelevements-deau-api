@@ -55,6 +55,14 @@ test('manifeste AEP minimal : personne morale, saisie rapide, projection et retr
   t.deepEqual(manifest.issues, [])
 })
 
+test('le modèle AEP accepte une origine qualifiée et conserve les nappes historiques', t => {
+  const input = fixture()
+  input.aepWorkbook.points[0].nature = 'Nappe profonde'
+  t.is(buildAepManifest(input).points[0].data.nature, 'NAPPE_PROFONDE')
+  input.aepWorkbook.points[0].nature = 'nappe'
+  t.is(buildAepManifest(input).points[0].data.nature, 'NAPPE')
+})
+
 test('identifiants indépendants des numéros/ordre des lignes et propriétés JSON', t => {
   const input = fixture()
   addPoint(input)

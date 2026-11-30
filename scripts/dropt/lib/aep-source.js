@@ -1,3 +1,4 @@
+import {parsePointOrigin} from '../../../lib/constants/point-origins.js'
 import {createHash} from 'node:crypto'
 import {readFile, stat} from 'node:fs/promises'
 import {basename} from 'node:path'
@@ -211,7 +212,7 @@ function pointIdentity(row, issues) {
 
 function pointData(row, key, decisions, issues) {
   if (normalized(row.waterBodyType) !== 'eaux souterraines') fail('AEP_WATER_BODY_TYPE_INVALID')
-  const nature = {nappe: 'NAPPE', source: 'SOURCE'}[normalized(row.nature)]
+  const nature = parsePointOrigin(row.nature)
   if (!nature) fail('AEP_NATURE_INVALID')
   const data = {name: clean(row.name), waterBodyType: 'SOUTERRAIN', flowType: 'PRELEVEMENT', pointKind: 'PHYSIQUE', collectionMode: 'MANUAL', nature,
     depth: clean(row.depth) ? numberValue(row.depth) : null, isZre: booleanValue(row.isZre), isBiologicalReservoir: booleanValue(row.isBiologicalReservoir)}

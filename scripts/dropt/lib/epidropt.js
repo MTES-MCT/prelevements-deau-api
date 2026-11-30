@@ -1,3 +1,4 @@
+import {parsePointOrigin} from '../../../lib/constants/point-origins.js'
 import {createHash} from 'node:crypto'
 import ExcelJS from 'exceljs'
 import proj4 from 'proj4'
@@ -189,7 +190,7 @@ function pointData(values, conflictedColumns, source, issue) {
     if (value === undefined) issue('POINT_FIELD_INVALID', source, {field, column: column + 1})
     else data[field] = value
   }
-  assign(8, 'nature', value => ({nappe: 'NAPPE', "cours d'eau": 'COURS_EAU', "plan d'eau": 'PLAN_EAU'})[normalized(value)])
+  assign(8, 'nature', parsePointOrigin)
   assign(9, 'withdrawalType', value => ({souterrain: 'SOUTERRAIN', superficiel: 'CONTINENTAL', continental: 'CONTINENTAL'})[normalized(value)])
   for (const [column, field] of identifierFields) {
     // A misplaced Oui/Non is not a hydrological identifier. Report it without

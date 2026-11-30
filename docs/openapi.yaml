@@ -5812,6 +5812,27 @@ components:
           properties:
             status: {type: string, enum: [not_requested, pending, sent, failed, already_registered]}
         replayed: {type: boolean}
+    PointOrigin:
+      description: Origine du prélèvement ou du rejet. NAPPE et NAPPE_ACCOMPAGNEMENT conservent leur sens historique.
+      type: string
+      enum:
+        - COURS_EAU
+        - SOURCE
+        - COMPENSATION
+        - CANAL_DIRECT
+        - CANAL_REPRISE
+        - CANAL_SIPHON
+        - NAPPE_ACCOMPAGNEMENT_ETUDE
+        - NAPPE_ACCOMPAGNEMENT_TAMPON
+        - NAPPE_DECONNECTEE_BRGM
+        - NAPPE_DECONNECTEE_NON_BRGM
+        - NAPPE_PROFONDE
+        - PLAN_EAU
+        - AEP
+        - RESEAU_HYDROELECTRIQUE
+        - DRAIN
+        - NAPPE
+        - NAPPE_ACCOMPAGNEMENT
     PointPrelevement:
       type: object
       additionalProperties: true
@@ -5846,7 +5867,7 @@ components:
         nature:
           description: Origine du prélèvement ou du rejet.
           oneOf:
-            - {type: string, enum: [NAPPE, NAPPE_ACCOMPAGNEMENT, COURS_EAU, SOURCE, PLAN_EAU]}
+            - {$ref: '#/components/schemas/PointOrigin'}
             - {type: 'null'}
         withdrawalType:
           description: Type de prélèvement ou de rejet.
@@ -5909,7 +5930,7 @@ components:
         nature:
           description: Origine du prélèvement ou du rejet.
           oneOf:
-            - {type: string, enum: [NAPPE, NAPPE_ACCOMPAGNEMENT, COURS_EAU, SOURCE, PLAN_EAU]}
+            - {$ref: '#/components/schemas/PointOrigin'}
             - {type: 'null'}
         withdrawalType:
           description: Type de prélèvement ou de rejet.
@@ -6400,7 +6421,7 @@ components:
           enum: [PRELEVEMENT, REJET]
         nature:
           oneOf:
-            - {type: string, enum: [NAPPE, NAPPE_ACCOMPAGNEMENT, COURS_EAU, SOURCE, PLAN_EAU]}
+            - {$ref: '#/components/schemas/PointOrigin'}
             - type: 'null'
         withdrawalType:
           oneOf:
