@@ -1320,7 +1320,7 @@ paths:
       tags: [Declarations]
       operationId: getEditableQuickDeclaration
       summary: Charger les mesures modifiables
-      description: Réservé au préleveur concerné, au collecteur habilité sur le dossier et à l’administrateur.
+      description: Réservé au préleveur concerné ou au collecteur habilité sur le dossier, hors prise de rôle.
       responses:
         '200':
           description: Dossier, mesures, cases vides attestées et carte des points du formulaire
@@ -6486,9 +6486,25 @@ components:
         success: {type: boolean}
         data:
           type: object
-          required: [previewToken, changes, warnings]
+          required: [previewToken, changes, warnings, series]
           properties:
             previewToken: {type: string}
+            series:
+              type: array
+              description: Toutes les mesures actives ou retirées, leur résultat et les effets sur les périodes voisines.
+              items:
+                type: object
+                required: [pointName, status, before, after, periods, warnings]
+                properties:
+                  pointName: {type: string}
+                  countingCode: {type: [string, 'null']}
+                  compteurName: {type: [string, 'null']}
+                  flowType: {type: string}
+                  status: {type: string, enum: [ADDED, MODIFIED, REMOVED, UNCHANGED]}
+                  before: {$ref: '#/components/schemas/QuickReviewMeasure'}
+                  after: {$ref: '#/components/schemas/QuickReviewMeasure'}
+                  periods: {type: array, items: {type: object}}
+                  warnings: {type: array, items: {type: object}}
             warnings:
               type: array
               items:
@@ -6515,6 +6531,20 @@ components:
                   afterBreakdown: {$ref: '#/components/schemas/MixedQuickVolume'}
                   before: {type: [number, 'null']}
                   after: {type: [number, 'null']}
+    QuickReviewMeasure:
+      type: [object, 'null']
+      properties:
+        type: {type: string, enum: [INDEX, VOLUME]}
+        value: {type: number}
+        readingDate: {type: string, format: date}
+        periodStartDate: {type: string, format: date}
+        periodEndDate: {type: string, format: date}
+        computedVolume: {type: [number, 'null'], description: Volume effectivement calculé entre les deux relevés.}
+        previousReading:
+          type: [object, 'null']
+          properties:
+            date: {type: string, format: date}
+            value: {type: number}
     QuickVolumeOrigin:
       description: Origine du volume pour la période affichée. La valeur est nulle si aucun volume n’est présent.
       oneOf:
