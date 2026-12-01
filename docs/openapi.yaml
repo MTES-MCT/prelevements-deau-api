@@ -6970,11 +6970,12 @@ components:
           items: {$ref: '#/components/schemas/WaterUse'}
     DashboardMissingPointUsage:
       type: object
-      required: [id, code, label]
+      required: [id, code, label, color]
       properties:
         id: {$ref: '#/components/schemas/Uuid'}
         code: {type: string}
         label: {type: string}
+        color: {type: string, description: Couleur du grand usage dans le référentiel SANDRE.}
     DashboardPointActor:
       type: object
       additionalProperties: false
