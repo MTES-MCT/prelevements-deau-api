@@ -2854,6 +2854,66 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/DashboardTerritory'}
         default: {$ref: '#/components/responses/Error'}
+  /dashboard/missing-points:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardMissingPoints
+      summary: Lister les points sans déclaration sur une période
+      description: >-
+        Utilise le même ensemble de points distincts que l’indicateur territorial.
+        La liste est autorisée seulement si tous les points comptés sont consultables.
+      parameters:
+        - $ref: '#/components/parameters/DashboardZoneId'
+        - $ref: '#/components/parameters/DashboardZones'
+        - {in: query, name: periodType, required: true, schema: {type: string, enum: [week, month]}}
+        - {in: query, name: period, required: true, schema: {type: string}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+      responses:
+        '200':
+          description: Page de 25 points au plus, triés par nom et identifiant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, page, pageSize, periodLabel, points]
+                properties:
+                  total: {type: integer}
+                  page: {type: integer}
+                  pageSize: {type: integer}
+                  periodLabel: {type: string}
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {$ref: '#/components/schemas/Uuid'}
+                        name: {type: string}
+                        flowType: {type: string, enum: [PRELEVEMENT, REJET]}
+        default: {$ref: '#/components/responses/Error'}
+  /dashboard/origin-comparison:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardOriginComparison
+      summary: Comparer les origines sur un territoire unique
+      description: Courbes pour un SAGE, un PTGE ou un département accessible dans le tableau de bord.
+      parameters:
+        - {in: query, name: zoneId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+        - {in: query, name: flowType, schema: {type: string, enum: [PRELEVEMENT, REJET], default: PRELEVEMENT}}
+        - {in: query, name: year, schema: {type: integer}}
+      responses:
+        '200':
+          description: Séries et légende des origines pour la zone et le flux demandés.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [zoneId, selectedYear, originOptions, byOrigin]
+                properties:
+                  zoneId: {$ref: '#/components/schemas/Uuid'}
+                  selectedYear: {type: [integer, 'null']}
+                  originOptions: {$ref: '#/components/schemas/DashboardTerritory/properties/volumesByUsage/properties/originOptions'}
+                  byOrigin: {$ref: '#/components/schemas/DashboardTerritory/properties/volumesByUsage/properties/byOrigin'}
+        default: {$ref: '#/components/responses/Error'}
   /dashboard/map:
     get:
       tags: [Dashboard]
@@ -6897,7 +6957,18 @@ components:
           type: array
           items: {type: string}
         metrics: {type: object, additionalProperties: true}
-        registeredPrelevements: {type: object, additionalProperties: true}
+        registeredPrelevements:
+          type: object
+          description: Les totaux globaux comptent une seule fois les points à plusieurs usages.
+          properties:
+            selectedPeriodType: {type: string, enum: [week, month]}
+            selectedPeriod: {type: string}
+            periodOptions: {type: array, items: {type: object}}
+            byUsage: {type: array, items: {type: object}}
+            totalPointsCount: {type: integer}
+            declaredPointsCount: {type: integer}
+            missingPointsCount: {type: integer}
+            canListMissingPoints: {type: boolean}
         volumesByUsage:
           type: object
           description: >-
