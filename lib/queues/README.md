@@ -17,6 +17,7 @@ Quelques exemples :
 | --- | --- | --- |
 | `process-declaration` | orchestration, sur webhook signé de l’API | orchestration |
 | `process-api-import` | API/scripts | worker API |
+| `purge-withdrawn-declaration-files` | Toutes les 5 minutes | worker API, reprise des suppressions de pièces |
 | `send-declaration-receipts` | Scheduler chaque minute | worker API |
 | `reconstruct-volumes-from-index-for-point` | API/services | worker API |
 | `sync-sandre-alert-zones` | Scheduler quotidien à 04:30 | worker API |
