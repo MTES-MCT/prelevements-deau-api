@@ -36,6 +36,9 @@ model Declaration {
   waterWithdrawalType String
   consolidatedAt      DateTime?
 
+  withdrawnAt DateTime?
+  withdrawnByUserId String? @db.Uuid
+
   processingStatus       DeclarationProcessingStatus  @default(CREATED)
   processingJobId        String?                      @db.Text
   processingAttemptCount Int                          @default(0)
@@ -71,6 +74,7 @@ enum DeclarationProcessingStatus {
   PROCESSING
   COMPLETED
   FAILED
+  WITHDRAWN
 }
 
 model DeclarationProcessingEvent {
@@ -209,4 +213,11 @@ model DeclarationReceipt {
 
   @@unique([declarationId, revision])
   @@index([status, nextAttemptAt])
+}
+
+// Exact object keys detached from withdrawn dossiers, retried until the private file is gone.
+model WithdrawnDeclarationFile {
+  storageKey String @id
+  nextAttemptAt DateTime @default(now())
+  @@index([nextAttemptAt])
 }

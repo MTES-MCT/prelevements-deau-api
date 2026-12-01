@@ -1533,6 +1533,39 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Declaration'}
         default: {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [Declarations]
+      operationId: withdrawDeclaration
+      summary: Retirer une déclaration depuis l’espace déclarant
+      description: Confirme la suppression des mesures avec le jeton du dernier aperçu et conserve le dossier dans l’historique.
+      parameters:
+        - $ref: '#/components/parameters/DeclarationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [previewToken]
+              properties:
+                previewToken: {type: string, pattern: '^[a-f0-9]{64}$'}
+      responses:
+        '200': {description: Dossier retiré}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /declarations/{declarationId}/withdrawal/preview:
+    post:
+      tags: [Declarations]
+      operationId: previewDeclarationWithdrawal
+      summary: Vérifier les conséquences du retrait d’une déclaration
+      description: Calcule les effets sur les mesures et les fichiers et retourne le jeton de confirmation.
+      parameters:
+        - $ref: '#/components/parameters/DeclarationId'
+      responses:
+        '200': {description: Aperçu de suppression}
+        '403': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
   /declarations/{declarationId}/available-points-prelevements:
     get:
       tags: [Declarations]
@@ -1590,17 +1623,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
-        default: {$ref: '#/components/responses/Error'}
-  /admin/declarations/{declarationId}:
-    delete:
-      tags: [Declarations]
-      operationId: deleteDeclaration
-      summary: Supprimer une déclaration
-      description: Supprime une déclaration et ses effets applicatifs.
-      parameters:
-        - $ref: '#/components/parameters/DeclarationId'
-      responses:
-        '204': {description: Déclaration supprimée}
         default: {$ref: '#/components/responses/Error'}
   /admin/declarations/{declarationId}/replay:
     post:
@@ -5501,6 +5523,9 @@ components:
         id: {$ref: '#/components/schemas/Uuid'}
         code: {type: string}
         type: {type: string}
+        withdrawnAt: {type: [string, 'null'], format: date-time}
+        canWithdrawFile: {type: boolean}
+        processingStatus: {type: string, enum: [CREATED, UPLOADED, QUEUED, PROCESSING, COMPLETED, FAILED, WITHDRAWN]}
         status: {type: string}
         createdAt: {type: string, format: date-time}
         source:
