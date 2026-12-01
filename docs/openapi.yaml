@@ -2862,22 +2862,41 @@ paths:
       description: >-
         Utilise le même ensemble de points distincts que l’indicateur territorial.
         La liste est autorisée seulement si tous les points comptés sont consultables.
+        La recherche porte sur le nom du point, sa commune et les établissements et codes comptage visibles par cet utilisateur.
+        Les droits sur les établissements sont évalués avant toute recherche ou restitution.
       parameters:
         - $ref: '#/components/parameters/DashboardZoneId'
         - $ref: '#/components/parameters/DashboardZones'
         - {in: query, name: periodType, required: true, schema: {type: string, enum: [week, month]}}
         - {in: query, name: period, required: true, schema: {type: string}}
+        - {in: query, name: q, description: Recherche partielle sans distinction de casse ou d’accents., schema: {type: string, maxLength: 200}}
+        - {in: query, name: usageId, description: Identifiant du grand usage., schema: {$ref: '#/components/schemas/Uuid'}}
+        - {in: query, name: pageSize, schema: {type: integer, enum: [25, 50, 100], default: 25}}
         - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
       responses:
         '200':
-          description: Page de 25 points au plus, triés par nom et identifiant.
+          description: Points distincts triés par nom et identifiant. La dernière page est renvoyée si la page demandée dépasse le résultat.
           content:
             application/json:
               schema:
                 type: object
-                required: [total, page, pageSize, periodLabel, points]
+                required: [total, unfilteredTotal, page, pageSize, periodLabel, zones, usageOptions, points]
                 properties:
-                  total: {type: integer}
+                  total: {type: integer, description: Nombre de points distincts après filtrage.}
+                  unfilteredTotal: {type: integer, description: Nombre de points sans déclaration avant filtrage.}
+                  zones:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, type]
+                      properties:
+                        id: {$ref: '#/components/schemas/Uuid'}
+                        name: {type: string}
+                        type: {type: string}
+                  usageOptions:
+                    type: array
+                    description: Grands usages des points sans déclaration dans l’ensemble du périmètre visible avant filtrage et pagination.
+                    items: {$ref: '#/components/schemas/DashboardMissingPointUsage'}
                   page: {type: integer}
                   pageSize: {type: integer}
                   periodLabel: {type: string}
@@ -2885,10 +2904,22 @@ paths:
                     type: array
                     items:
                       type: object
+                      required: [id, name, flowType, communeName, canReadDetail, usages, establishments]
                       properties:
                         id: {$ref: '#/components/schemas/Uuid'}
                         name: {type: string}
                         flowType: {type: string, enum: [PRELEVEMENT, REJET]}
+                        communeName: {type: [string, 'null']}
+                        canReadDetail: {type: boolean}
+                        usages: {type: array, items: {$ref: '#/components/schemas/DashboardMissingPointUsage'}}
+                        establishments:
+                          type: array
+                          items:
+                            type: object
+                            required: [name, countingCodes]
+                            properties:
+                              name: {type: [string, 'null'], description: Raison sociale ou nom du préleveur lorsque ses droits le permettent.}
+                              countingCodes: {type: array, items: {type: string}}
         default: {$ref: '#/components/responses/Error'}
   /dashboard/origin-comparison:
     get:
@@ -6937,6 +6968,13 @@ components:
         usages:
           type: array
           items: {$ref: '#/components/schemas/WaterUse'}
+    DashboardMissingPointUsage:
+      type: object
+      required: [id, code, label]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        code: {type: string}
+        label: {type: string}
     DashboardPointActor:
       type: object
       additionalProperties: false
