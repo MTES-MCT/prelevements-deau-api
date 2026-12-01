@@ -309,9 +309,10 @@ paths:
                   example: "alice.dupont@example.com"
                 prefixUrl:
                   type: string
-                  pattern: '^http://localhost:'
+                  pattern: '^http://localhost:[1-9][0-9]{0,4}/?$'
                   description: |
-                    URL de base pour les liens dans l'email (localhost uniquement, pour le développement).
+                    Origine du front local pour le développement : http://localhost suivi d'un port
+                    de 1 à 65535. Une barre oblique finale est facultative.
                     Si non fourni, utilise la variable d'environnement API_URL.
                   example: "http://localhost:5000"
       responses:
@@ -329,7 +330,7 @@ paths:
                     type: string
                     example: "Si ce compte existe et dispose des droits nécessaires, un email de connexion a été envoyé"
         '400':
-          description: Email manquant ou invalide
+          description: Email manquant ou invalide, ou prefixUrl invalide
           content:
             application/json:
               schema:
