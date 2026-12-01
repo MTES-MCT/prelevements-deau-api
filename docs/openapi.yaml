@@ -1300,7 +1300,7 @@ paths:
       tags: [Declarations]
       operationId: previewEditedQuickDeclaration
       summary: Vérifier la correction d’une saisie en ligne
-      description: Simule ensemble les ajouts, corrections, déplacements de date et retraits. Le jeton correspond au brouillon et aux données comparées.
+      description: Avec les droits du déclarant sélectionné, simule les ajouts, corrections, déplacements de date et retraits. Le jeton correspond au brouillon et aux données comparées.
       requestBody:
         required: true
         content:
@@ -1320,7 +1320,7 @@ paths:
       tags: [Declarations]
       operationId: getEditableQuickDeclaration
       summary: Charger les mesures modifiables
-      description: Réservé au préleveur concerné ou au collecteur habilité sur le dossier, hors prise de rôle.
+      description: Accessible au préleveur concerné ou au collecteur habilité sur le dossier. Quand un administrateur utilise « Prendre la place », les mêmes droits s’appliquent.
       responses:
         '200':
           description: Dossier, mesures, cases vides attestées et carte des points du formulaire
@@ -1332,7 +1332,7 @@ paths:
       tags: [Declarations]
       operationId: updateQuickDeclaration
       summary: Confirmer la correction d’une saisie en ligne
-      description: Applique ensemble les ajouts, les modifications et les retraits dans le même dossier. Une liste vide retire toutes les mesures et rend ensuite le dossier consultable en lecture seule. Un aperçu périmé ou un dossier déjà vide renvoie 409.
+      description: Applique ensemble les ajouts, les modifications et les retraits dans le même dossier. Une liste vide retire toutes les mesures et rend ensuite le dossier consultable en lecture seule. Un aperçu périmé ou un dossier déjà vide renvoie 409. Lors d’une prise de place, la révision identifie l’administrateur qui a agi et le déclarant sélectionné.
       requestBody:
         required: true
         content:
@@ -1537,7 +1537,7 @@ paths:
       tags: [Declarations]
       operationId: withdrawDeclaration
       summary: Retirer une déclaration depuis l’espace déclarant
-      description: Confirme la suppression des mesures avec le jeton du dernier aperçu et conserve le dossier dans l’historique.
+      description: Confirme la suppression des mesures avec le jeton du dernier aperçu et conserve le dossier dans l’historique. Lors d’une prise de place, le journal identifie l’administrateur qui a agi et le déclarant sélectionné.
       parameters:
         - $ref: '#/components/parameters/DeclarationId'
       requestBody:
@@ -1559,7 +1559,7 @@ paths:
       tags: [Declarations]
       operationId: previewDeclarationWithdrawal
       summary: Vérifier les conséquences du retrait d’une déclaration
-      description: Calcule les effets sur les mesures et les fichiers et retourne le jeton de confirmation.
+      description: Vérifie les droits du déclarant sélectionné, calcule les effets sur les mesures et les fichiers et retourne le jeton de confirmation.
       parameters:
         - $ref: '#/components/parameters/DeclarationId'
       responses:
