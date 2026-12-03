@@ -1154,6 +1154,21 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminAgentDetail'}
         default: {$ref: '#/components/responses/Error'}
+  /declarations/prepare-upload:
+    post:
+      tags: [Declarations]
+      operationId: prepareDeclarationUpload
+      summary: Préparer un dépôt de fichiers
+      description: >-
+        Un déclarant autorisé à déposer au moins un format peut anticiper le démarrage du scanner.
+        Cette opération facultative ne prend aucun fichier. Chaque dépôt effectue sa propre analyse antivirus.
+      security: [{BearerAuth: []}]
+      responses:
+        '204':
+          description: Demande de préparation prise en compte, y compris si une tentative récente suffit ou si le scanner est indisponible.
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
   /declarations:
     post:
       tags: [Declarations]
