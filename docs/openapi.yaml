@@ -2873,7 +2873,7 @@ paths:
     get:
       tags: [Dashboard]
       operationId: getDashboardMissingPoints
-      summary: Lister les points sans déclaration sur une période
+      summary: Lister les points de prélèvement sans déclaration sur une période
       description: >-
         Utilise le même ensemble de points distincts que l’indicateur territorial.
         La liste est autorisée seulement si tous les points comptés sont consultables.
@@ -7043,7 +7043,7 @@ components:
         metrics: {type: object, additionalProperties: true}
         registeredPrelevements:
           type: object
-          description: Les totaux globaux comptent une seule fois les points à plusieurs usages.
+          description: L’indicateur porte sur les points de prélèvement. Les totaux globaux comptent une seule fois les points à plusieurs usages.
           properties:
             selectedPeriodType: {type: string, enum: [week, month]}
             selectedPeriod: {type: string}
