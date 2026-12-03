@@ -112,9 +112,12 @@
     ]
   },
   "overrides": {
+    "@mapbox/node-pre-gyp@2.0.3": {
+      "tar": "8.1.0"
+    },
     "glob@13.0.6": "14.0.7",
-    "minimatch@10.2.5": "11.0.1",
-    "minimatch@10.2.6": "11.0.1",
+    "minimatch@10.2.5": "11.0.10",
+    "minimatch@10.2.6": "11.0.10",
     "@prisma/config@7.10.0": {
       "deepmerge-ts": "8.0.2",
       "effect": "3.22.1"
