@@ -6174,8 +6174,10 @@ components:
           enum: [PHYSIQUE, FICTIF]
           default: PHYSIQUE
         waterBodyType:
-          type: string
-          enum: [SUPERFICIELLE, SOUTERRAIN, TRANSITION]
+          description: Peut être inconnu pour un point externe alimenté par le réseau d’eau potable.
+          oneOf:
+            - {type: string, enum: [SUPERFICIELLE, SOUTERRAIN, TRANSITION]}
+            - {type: 'null'}
         nature:
           description: Origine du prélèvement ou du rejet.
           oneOf:
@@ -6237,8 +6239,10 @@ components:
           type: string
           enum: [PRELEVEMENT, REJET]
         waterBodyType:
-          type: string
-          enum: [SUPERFICIELLE, SOUTERRAIN, TRANSITION]
+          description: Peut être inconnu pour un point externe alimenté par le réseau d’eau potable.
+          oneOf:
+            - {type: string, enum: [SUPERFICIELLE, SOUTERRAIN, TRANSITION]}
+            - {type: 'null'}
         nature:
           description: Origine du prélèvement ou du rejet.
           oneOf:
