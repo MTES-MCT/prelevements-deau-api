@@ -7172,7 +7172,7 @@ components:
           type: object
           description: >-
             Sans origin, conserve le graphique historique par type de milieu. Avec
-            origin, les barres détaillent les sous-usages de selectedOrigin et les
+            origin, les barres regroupent les volumes de selectedOrigin par usage et les
             courbes couvrent séparément chaque origine du territoire. Une mesure
             égale à zéro est présente. Une période sans observation est absente.
           properties:
