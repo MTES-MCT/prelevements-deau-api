@@ -4,7 +4,7 @@ import path from 'node:path'
 import ExcelJS from 'exceljs'
 import {Prisma} from '@prisma/client'
 import {withSharedSiretCodes} from './discovery.js'
-import {volumeImpact} from './storage.js'
+import {volumeImpact, volumeImpactByFlow} from './storage.js'
 
 export {volumeImpact}
 
@@ -111,7 +111,7 @@ const reasons = {
   'missing-or-invalid-coordinates': 'Coordonnées absentes ou invalides. Appartenance au périmètre indéterminée.',
   'invalid-code-aiot': 'Code établissement invalide',
   'ambiguous-code-aiot': 'Fiches Géorisques contradictoires pour ce code',
-  DAILY_AVERAGE: 'Moyenne en m³/j conservée pour information',
+  DAILY_DISCHARGE_DISTRIBUTED: 'Moyenne journalière de rejet répartie sur les dates de mesure',
   COVERED_BY_MONTH: 'Valeur journalière déjà comprise dans le total mensuel',
   MISSING_METER: 'Index sans identifiant de compteur',
   DUPLICATE_POINT_NAME: 'Libellé de point en double pour cet établissement',
@@ -241,8 +241,12 @@ export async function saveReport(directory, report) {
   for (const [group, title] of Object.entries({establishments: 'Préleveurs', points: 'Points', exploitations: 'Exploitations', measures: 'Mesures'})) {
     for (const [action, count] of Object.entries(report.summary[group])) summary.push([`${title} · ${label(action, apply)}`, count])
   }
-  const impact = volumeImpact(report.sites.flatMap(row => row.measures ?? []))
-  summary.push(['Volume PE à remplacer (m³)', impact.replaced], ['Volume à enregistrer (m³)', impact.incoming], ['Variation (m³)', impact.difference])
+  const impacts = volumeImpactByFlow(report.sites.flatMap(row => row.measures ?? []))
+  for (const [flow, title] of [['PRELEVEMENT', 'Prélèvements'], ['REJET', 'Rejets']]) {
+    const impact = impacts[flow]
+    summary.push([title + ' · volume PE à remplacer (m³)', impact.replaced], [title + ' · volume à enregistrer (m³)', impact.incoming],
+      [title + ' · variation (m³)', impact.difference])
+  }
   addSheet(workbook, 'Bilan', [['Indicateur', 'Résultat'], ...summary], [66, 42])
   addSheet(workbook, 'Établissements', sites, [19, 20, 42, 30, 20, 32, 32, 42, 26, 26, 18, 72, 26])
   addSheet(workbook, 'Points', points, [19, 55, 39, 20, 22, 56, 20, 22, 18, 18])

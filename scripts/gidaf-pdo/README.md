@@ -10,7 +10,7 @@ node scripts/import-gidaf-pdo.js --zone sage-SAGE06025 --annee 2026 --dry-run --
 
 Le script accepte le code ou l’UUID d’une zone PE. La simulation est le mode par défaut. Le répertoire de sortie doit être nouveau. S’il est omis, la commande crée un répertoire temporaire privé et affiche son chemin. Chaque établissement est comparé à PE dans une transaction en lecture seule.
 
-Le classeur `bilan.xlsx` présente le bilan, les établissements, les points, le détail des mesures et les anomalies du recensement. Les colonnes de volumes avant/après portent sur les mesures que la commande propose d’écrire. Le rapport `bilan.json` conserve les identifiants PE, les motifs de décision et l’empreinte des fichiers reçus. Une erreur de téléchargement ou de lecture est signalée par un code de sortie non nul et reste visible dans le bilan.
+Le classeur `bilan.xlsx` présente le bilan, les établissements, les points, le détail des mesures et les anomalies du recensement. Le bilan distingue les volumes prélevés et rejetés. Les colonnes de volumes avant/après portent sur les mesures que la commande propose d’écrire. Le rapport `bilan.json` conserve les identifiants PE, les motifs de décision et l’empreinte des fichiers reçus. Une erreur de téléchargement ou de lecture est signalée par un code de sortie non nul et reste visible dans le bilan.
 
 ## Données comparées
 
@@ -18,7 +18,7 @@ Géorisques fournit les établissements situés dans le polygone de la zone. Le 
 
 Une ICPE identifiée dans Géorisques peut avoir une fiche préleveur même si son SIRET manque, ou si son classeur GIDAF est absent, illisible ou momentanément indisponible. Dans ces cas, seuls les points et mesures d’un classeur lisible et vérifié peuvent être ajoutés. Un rapprochement incertain entre plusieurs fiches PE figure dans le bilan.
 
-Un volume en m³ alimente la série du point. Une moyenne en m³/j figure dans le détail avec son unité. Les jours déjà couverts par un total mensuel figurent également en détail. Un index nécessite un relevé daté et un compteur identifiable. Les points alimentés par le réseau d’eau potable conservent l’origine AEP.
+Un volume en m³ alimente la série du point. Sur un point de rejet, le « Volume moyen journalier » (paramètre 1552, m³/j) donne un volume en m³ pour chaque date de la période de mesure, début et fin inclus. Une valeur de 8 m³/j du 10 au 12 donne ainsi trois volumes de 8 m³. Le détail conserve la ligne source et sa période. En base, chaque jour issu de cette moyenne garde ses dates d’origine, son unité m³/j et le code 1552. Si une mesure journalière directe de même valeur existe, elle est retenue. Les jours déjà couverts par un total mensuel figurent également en détail. Un index nécessite un relevé daté et un compteur identifiable. Les points alimentés par le réseau d’eau potable conservent l’origine AEP.
 
 ## Appliquer pour une zone
 

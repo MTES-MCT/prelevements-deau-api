@@ -14,7 +14,7 @@ async function existingValues(tx, pointId, year) {
   const next = new Date(Date.UTC(year + 1, 0, 1))
   const rows = await tx.$queryRaw`
     SELECT v.id, v."chunkId", c."sourceId", c."flowType", c."exploitationId", COALESCE(c."preleveurUserId",d."declarantUserId", api."declarantUserId") AS "preleveurUserId",
-      v."metricTypeCode", v.unit, v.value, v.frequency, v."valueKind", v."periodStart", v."periodEnd",
+      v."metricTypeCode", v.unit, v.value, v.frequency, v."valueKind", v."periodStart", v."periodEnd", v.metadata->'dailyRatePeriod' AS "dailyRatePeriod",
       c."compteurId", s.type AS "sourceType", s.metadata->>'provider' AS provider, s.metadata->>'connector' AS connector,
       d.type AS "declarationType", d.code AS "declarationCode", d."importSourceId" AS "legacySourceId",
       coalesce(c.metadata->>'meter', m."serialNumber", m.identifier) AS meter
@@ -83,7 +83,8 @@ function decisions(group, context) {
   return group.incoming.map(row => {
     const hits = group.existing.filter(old => overlaps(old, row))
     const identical = hits.length === 1 && sameObservation(hits[0], row, context)
-    const info = {code, point: name, pointId, exploitationId, metric: row.type, meter: row.meter ?? null,
+    const info = {code, point: name, flowType: context.point.flowType, pointId, exploitationId, metric: row.type, meter: row.meter ?? null,
+      ...(row.dailyRatePeriod && {dailyRatePeriod: row.dailyRatePeriod}),
       compteurId: context.compteurId, start: row.start, end: row.end, unit: row.unit, gidafValue: `${row.value}`, peValues: hits.map(formatExisting)}
     if (meterIssue) return {...info, action: 'blocked', reason: meterIssue}
     if (dateConflict) return {...info, action: 'blocked', reason: 'OUTSIDE_EXPLOITATION_PERIOD'}
@@ -92,7 +93,9 @@ function decisions(group, context) {
       return {...info, action: 'blocked', reason: 'OTHER_SOURCE_OVERLAP'}
     }
     if (gap) return {...info, action: 'blocked', reason: 'INCOMPLETE_PERIOD_REPLACEMENT'}
-    if (identical) return {...info, action: 'unchanged', reason: 'SAME_PDO_VALUE'}
+    if (identical && row.dailyRatePeriod?.start === hits[0].dailyRatePeriod?.start && row.dailyRatePeriod?.end === hits[0].dailyRatePeriod?.end) {
+      return {...info, action: 'unchanged', reason: 'SAME_PDO_VALUE'}
+    }
     return {...info, action: hits.length ? 'updated' : 'created', reason: hits.length ? 'PDO_REVISION' : 'NEW_VALUE'}
   })
 }
@@ -136,14 +139,15 @@ async function publish(tx, edits, existing, context) {
     return {replacedChunkValueId: old.id, replacedChunkId: old.chunkId, replacedSourceId: old.sourceId, replacementChunkValueId: replacements[0],
       replacementChunkId: chunk.id, replacementSourceId: sourceId, pointPrelevementId: pointId, metricTypeCode: old.metricTypeCode,
       unit: old.unit, frequency: old.frequency, periodStart: old.periodStart, periodEnd: old.periodEnd, valueKind: old.valueKind, value: old.value,
-      conflictPolicy: 'GIDAF_PDO_REVISION', metadata: {code, year, replacements}}
+      conflictPolicy: 'GIDAF_PDO_REVISION', metadata: {code, year, replacements, ...(old.dailyRatePeriod && {dailyRatePeriod: old.dailyRatePeriod, sourceUnit: 'm3/j', parameterCode: '1552'})}}
   })
   if (history.length) {
     await tx.chunkValueReplacement.createMany({data: history})
     await tx.chunkValue.deleteMany({where: {chunkId: chunk.id, id: {in: [...replacedIds]}}})
   }
   await tx.chunkValue.createMany({data: edits.map(row => ({id: ids.get(row), chunkId: chunk.id, metricTypeCode: row.metric,
-    unit: 'm³', valueKind: 'DECLARED', value: row.gidafValue, ...times(row), metadata: {provider, meter, ...(row.metric === 'index' && {nativeTemporal: true})}}))})
+    unit: 'm³', valueKind: 'DECLARED', value: row.gidafValue, ...times(row), metadata: {provider, meter, ...(row.metric === 'index' && {nativeTemporal: true}),
+      ...(row.dailyRatePeriod && {dailyRatePeriod: row.dailyRatePeriod, sourceUnit: 'm3/j', parameterCode: '1552'})}}))})
   await refreshReplacedSourcesAfterConflict([sourceId], tx)
 }
 

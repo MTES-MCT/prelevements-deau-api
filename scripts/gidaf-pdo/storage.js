@@ -11,7 +11,8 @@ function tally(actions) {
 
 function unprocessedMeasures(point, report, reason) {
   return (point.measures ?? []).map(row => ({code: report.code, point: report.name, pointId: report.pointId ?? null,
-    exploitationId: report.exploitationId ?? null, metric: row.type, meter: row.meter ?? null,
+    exploitationId: report.exploitationId ?? null, flowType: point.flowType, metric: row.type, meter: row.meter ?? null,
+    ...(row.dailyRatePeriod && {dailyRatePeriod: row.dailyRatePeriod}),
     start: row.start, end: row.end, unit: row.unit, gidafValue: `${row.value}`, peValues: [], action: 'blocked', reason}))
 }
 
@@ -106,4 +107,8 @@ export function volumeImpact(measures) {
   }
   const replaced = [...prior.values()].reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0))
   return {incoming: incoming.toNumber(), replaced: replaced.toNumber(), difference: incoming.minus(replaced).toNumber()}
+}
+
+export function volumeImpactByFlow(measures) {
+  return Object.fromEntries(['PRELEVEMENT', 'REJET'].map(flow => [flow, volumeImpact(measures.filter(row => row.flowType === flow))]))
 }

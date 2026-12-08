@@ -77,8 +77,11 @@ test('classe les volumes rejetés, les moyennes en m³/j et les index avec compt
   t.is(points[0].flowType, 'REJET')
   t.deepEqual(points[0].measures.map(({type, value, meter}) => [type, value, meter]),
     [['volume', 82, undefined], ['index', 100, 'M1'], ['index', 150, 'M2']])
-  t.deepEqual(points[0].detail.map(({reason, value, unit}) => [reason, value, unit]),
-    [['DAILY_AVERAGE', 30, 'm3/j'], ['MISSING_METER', 9, 'm3'], ['UNKNOWN_PARAMETER', 200, 'm3']])
+  const covered = points[0].detail.filter(row => row.reason === 'COVERED_BY_MONTH')
+  t.is(covered.length, 31)
+  t.true(covered.every(row => row.value === 30 && row.unit === 'm3'))
+  t.deepEqual(points[0].detail.filter(row => row.reason !== 'COVERED_BY_MONTH').map(({reason, value, unit}) => [reason, value, unit]),
+    [['DAILY_DISCHARGE_DISTRIBUTED', 30, 'm3/j'], ['MISSING_METER', 9, 'm3'], ['UNKNOWN_PARAMETER', 200, 'm3']])
 })
 
 test('les anomalies isolent le point concerné, les zéros restent des résultats', async t => {
@@ -117,4 +120,41 @@ test('une unité, une période d’index ou un flux incompatibles ne remplacent 
   t.deepEqual(points[0].measures, [])
   t.false(points[0].reliable)
   t.deepEqual(issues.map(issue => issue.code), ['UNSUPPORTED_UNIT', 'INVALID_PERIOD', 'FLOW_CONFLICT'])
+})
+
+function discharge(period, value, unit = 'm³/j') {
+  return ['07/2026', 'Sortie', period, 'Volume moyen journalier', '1552', value, unit]
+}
+
+test('la moyenne de rejet couvre chaque date réelle, y compris le 29 février, et une mesure directe prime', async t => {
+  const xlsx = await workbook({summary: {'Année de déclaration :': '2024'}, points: [['Sortie', aval, '4 / 45', 'Eaux superficielles']], results: [
+    discharge('28/02/2024 au 02/03/2024', '9,5'), discharge('29/02/2024 au 01/03/2024', 9.5),
+    ['07/2026', 'Sortie', '01/03/2024', 'Volume rejeté', '', 9.5, 'm³'], discharge('05/03/2024', 0)
+  ]})
+  const {points: [point], issues} = await parseGidafWorkbook(xlsx, {code, year: 2024})
+  t.deepEqual(issues, [])
+  t.deepEqual(point.measures.map(row => [row.start, row.end, row.value, row.unit, row.dailyRatePeriod]), [
+    ['2024-02-28', '2024-02-28', 9.5, 'm3', {start: '2024-02-28', end: '2024-03-02'}],
+    ['2024-02-29', '2024-02-29', 9.5, 'm3', {start: '2024-02-29', end: '2024-03-01'}],
+    ['2024-03-01', '2024-03-01', 9.5, 'm3', undefined],
+    ['2024-03-02', '2024-03-02', 9.5, 'm3', {start: '2024-02-28', end: '2024-03-02'}],
+    ['2024-03-05', '2024-03-05', 0, 'm3', {start: '2024-03-05', end: '2024-03-05'}]
+  ])
+})
+
+test('écarte les moyennes en amont et bloque les séries de rejet ambiguës ou invalides', async t => {
+  const upstream = discharge('01/01/2026', 8)
+  upstream[1] = 'Puits'
+  const mismatch = discharge('01/01/2026', 8)
+  mismatch[4] = '8266'
+  const {points: [withdrawal, dischargePoint], issues} = await parse({points: [defaultPoint, ['Sortie', aval, '4 / 45', 'Eaux superficielles']], results: [
+    upstream, volume('01/01/2026', 7), discharge('01/01/2026 au 02/01/2026', 10), discharge('02/01/2026', 9),
+    discharge('04/01/2026', 10, 'm³'), discharge('31/12/2025 au 02/01/2026', 5), discharge('31/02/2026', 2),
+    discharge('05/01/2026', -3), mismatch
+  ]})
+  t.true(withdrawal.reliable)
+  t.deepEqual(withdrawal.measures.map(r => r.value), [7])
+  t.is(withdrawal.detail[0].reason, 'FLOW_CONFLICT')
+  t.false(dischargePoint.reliable)
+  t.deepEqual(issues.map(issue => issue.code).sort(), ['CONFLICTING_VALUES', 'INVALID_PERIOD', 'INVALID_VALUE', 'OUTSIDE_YEAR', 'PARAMETER_CONFLICT', 'UNSUPPORTED_UNIT'])
 })

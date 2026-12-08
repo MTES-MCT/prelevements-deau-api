@@ -70,6 +70,35 @@ integration('la simulation complète de la création s’exécute sous SET TRANS
   t.is(await prisma.pointPrelevement.count({where: {codeAIOT: site.code}}), 0)
 })
 
+integration('les jours de rejet conservent leur moyenne source et son historique après correction', async t => {
+  const site = syntheticSite()
+  const date = '2026-02-01'
+  const rollback = new Error('rollback des moyennes de rejet')
+  await t.throwsAsync(prisma.$transaction(async tx => {
+    const apply = bounds => {
+      const row = {type: 'volume', unit: 'm3', value: 848, start: date, end: date, ...(bounds && {dailyRatePeriod: bounds})}
+      const source = workbook(site, [row])
+      Object.assign(source.points[0], {name: 'Sortie', flowType: 'REJET', nature: null, waterBodyType: 'SUPERFICIELLE'})
+      return reconcileEstablishment(tx, {site, year, apply: true, workbook: source})
+    }
+    const bounds = {start: date, end: '2026-02-28'}
+    const first = await apply(bounds)
+    t.is(first.measures[0].action, 'created')
+    const where = {chunk: {pointPrelevementId: first.points[0].pointId, flowType: 'REJET'}}
+    const daily = await tx.chunkValue.findFirstOrThrow({where})
+    t.like(daily, {frequency: '1 day', metadata: {dailyRatePeriod: bounds, parameterCode: '1552', sourceUnit: 'm3/j'}})
+    t.is((await apply(bounds)).measures[0].action, 'unchanged')
+    t.is((await apply(null)).measures[0].action, 'updated')
+    const direct = await tx.chunkValue.findFirstOrThrow({where})
+    t.is(direct.metadata.dailyRatePeriod, undefined)
+    t.not(daily.id, direct.id)
+    const previous = await tx.chunkValueReplacement.findFirstOrThrow({where: {replacedChunkValueId: daily.id}})
+    t.like(previous.metadata, {dailyRatePeriod: bounds, sourceUnit: 'm3/j', parameterCode: '1552'})
+    t.is((await apply(null)).measures[0].action, 'unchanged')
+    throw rollback
+  }), {is: rollback})
+})
+
 integration('deux zones, deux rejeux, une correction historisée et la protection des mesures des déclarants', async t => {
   const site = syntheticSite()
   const empty = syntheticSite()

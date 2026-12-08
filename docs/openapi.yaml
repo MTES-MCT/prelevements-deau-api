@@ -3642,6 +3642,13 @@ paths:
                                 unit: {type: string, enum: [m3]}
                                 value: {type: number, minimum: 0}
                                 meter: {type: string}
+                                dailyRatePeriod:
+                                  type: object
+                                  description: Période de mesure GIDAF 1552 dont provient ce volume journalier de rejet, bornes incluses.
+                                  required: [start, end]
+                                  properties:
+                                    start: {type: string, format: date}
+                                    end: {type: string, format: date}
                     issues: {type: array, items: {type: object}}
       responses:
         '200':
@@ -3657,7 +3664,13 @@ paths:
                   status: {type: string, enum: [ok, no-analysis, unknown-site]}
                   dryRun: {type: boolean}
                   counts: {type: object, required: [establishments, points, exploitations, measures], additionalProperties: {type: object, additionalProperties: {type: integer}}}
-                  volumeImpact: {type: object, required: [incoming, replaced, difference], additionalProperties: {type: number}, description: Volumes en m³ des seules valeurs créées ou corrigées.}
+                  volumeImpact: {$ref: '#/components/schemas/TerritorialVolumeImpact'}
+                  volumeImpactByFlow:
+                    type: object
+                    required: [PRELEVEMENT, REJET]
+                    properties:
+                      PRELEVEMENT: {$ref: '#/components/schemas/TerritorialVolumeImpact'}
+                      REJET: {$ref: '#/components/schemas/TerritorialVolumeImpact'}
                   issues: {type: array, items: {type: object}}
         default: {$ref: '#/components/responses/Error'}
   /service-accounts/meter-streams:
@@ -4154,6 +4167,14 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    TerritorialVolumeImpact:
+      type: object
+      description: Volumes en m³ des seules valeurs créées ou corrigées.
+      required: [incoming, replaced, difference]
+      properties:
+        incoming: {type: number}
+        replaced: {type: number}
+        difference: {type: number}
     CollectionCampaignInput:
       type: object
       additionalProperties: false

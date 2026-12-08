@@ -4,12 +4,19 @@ import path from 'node:path'
 import test from 'ava'
 import ExcelJS from 'exceljs'
 import {runGidafPilot, saveReport, volumeImpact} from '../report.js'
+import {volumeImpactByFlow} from '../storage.js'
 
 test('un total mensuel remplacé par plusieurs jours est déduit une seule fois du bilan', t => {
   const prior = [{id: 'mois', value: '12.3'}]
   const row = {metric: 'volume', action: 'updated', peValues: prior, gidafValue: '5.1'}
   t.deepEqual(volumeImpact([row, {...row, gidafValue: '7.3'},
     {...row, action: 'blocked'}, {...row, metric: 'index'}]), {incoming: 12.4, replaced: 12.3, difference: 0.1})
+})
+
+test('le bilan calcule séparément les volumes de prélèvement et de rejet', t => {
+  const value = {metric: 'volume', action: 'created', peValues: [], gidafValue: '5.1'}
+  t.deepEqual(volumeImpactByFlow([{...value, flowType: 'PRELEVEMENT'}, {...value, flowType: 'REJET', gidafValue: '848'}]),
+    {PRELEVEMENT: {incoming: 5.1, replaced: 0, difference: 5.1}, REJET: {incoming: 848, replaced: 0, difference: 848}})
 })
 
 test('le bilan distingue une absence de données, un fichier invalide et une indisponibilité', async t => {
