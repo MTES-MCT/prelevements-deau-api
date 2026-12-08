@@ -3,6 +3,10 @@ import {writeFile} from 'node:fs/promises'
 import path from 'node:path'
 import ExcelJS from 'exceljs'
 import {Prisma} from '@prisma/client'
+import {withSharedSiretCodes} from './discovery.js'
+import {volumeImpact} from './storage.js'
+
+export {volumeImpact}
 
 const actionLabels = {
   created: 'À créer', matched: 'Déjà présent', unchanged: 'Inchangé', updated: 'À actualiser',
@@ -52,14 +56,8 @@ async function readWorkbook(file, site, year, entry, parse) {
 }
 
 export async function runGidafPilot({discovery, database, year, apply, fetchGidafWorkbook, parseGidafWorkbook, reconcile, onProgress}) {
-  const {sites, departments, zone, issues} = discovery
-  const bySiret = new Map()
-  for (const site of sites) {
-    if (!site.siret) continue
-    const codes = bySiret.get(site.siret) ?? []
-    codes.push(site.code)
-    bySiret.set(site.siret, codes)
-  }
+  const {departments, zone, issues} = discovery
+  const sites = withSharedSiretCodes(discovery.sites)
   const rows = []
   // Only network reads are parallel. Reconciliation follows discovery order,
   // so two establishments that share a SIRET can see earlier committed writes.
@@ -84,8 +82,7 @@ export async function runGidafPilot({discovery, database, year, apply, fetchGida
       }
       // Géorisques identifies an establishment independently of its annual GIDAF file.
       try {
-        const shared = bySiret.get(site.siret) ?? []
-        Object.assign(entry, await reconcile({site: {...site, sharedSiretCodes: shared.length > 1 ? shared : []}, workbook, zoneId: zone.id, year, apply}))
+        Object.assign(entry, await reconcile({site, workbook, zoneId: zone.id, year, apply}))
       } catch (error) {
         entry.error = [entry.error, error.message].filter(Boolean).join(' | ')
       }
@@ -159,20 +156,6 @@ function label(action, apply) {
   if (apply && action === 'created') return 'Créé'
   if (apply && action === 'updated') return 'Actualisé'
   return actionLabels[action] ?? action
-}
-
-// Previously published values may appear against several new rows when a monthly
-// total becomes daily values. Subtract each replaced measurement only once.
-export function volumeImpact(measures) {
-  const prior = new Map()
-  let incoming = new Prisma.Decimal(0)
-  for (const row of measures) {
-    if (row.metric !== 'volume' || !['created', 'updated'].includes(row.action)) continue
-    incoming = incoming.plus(row.gidafValue)
-    for (const old of row.peValues) prior.set(old.id, old.value)
-  }
-  const replaced = [...prior.values()].reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0))
-  return {incoming: incoming.toNumber(), replaced: replaced.toNumber(), difference: incoming.minus(replaced).toNumber()}
 }
 
 function inputStatistics(sites) {

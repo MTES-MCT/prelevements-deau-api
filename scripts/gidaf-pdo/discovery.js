@@ -138,8 +138,23 @@ function registerSite(site, department, sites, ambiguous, issues) {
   if (!previous || (!previous.siret && site.siret)) sites.set(site.code, site)
 }
 
+export function withSharedSiretCodes(sites) {
+  const bySiret = new Map()
+  for (const site of sites) {
+    if (!site.siret) continue
+    const codes = bySiret.get(site.siret) ?? []
+    codes.push(site.code)
+    bySiret.set(site.siret, codes)
+  }
+  return sites.map(site => {
+    const shared = bySiret.get(site.siret) ?? []
+    return {...site, sharedSiretCodes: shared.length > 1 ? shared : []}
+  })
+}
+
 export async function discoverSites(client, identifier, options = {}) {
   const {zone, departments} = await zoneScope(client, identifier)
+  options.authorizeZone?.(zone)
   const sites = new Map()
   const ambiguous = new Set()
   const issues = []

@@ -25,3 +25,9 @@ Un volume en m³ alimente la série du point. Une moyenne en m³/j figure dans l
 L’écriture nécessite `--apply` à la place de `--dry-run` et une base contenant les migrations du dépôt. Chaque établissement est traité dans sa propre transaction. Une valeur corrigée de ce flux GIDAF est historisée. Une valeur déjà déclarée dans PE est préservée. Les rapprochements incertains figurent dans le bilan. Une absence de fichier ou de ligne ne supprime aucune mesure antérieure.
 
 Le premier essai BLV est prévu en simulation sur testing. La commande ne configure aucune tâche périodique.
+
+## Synchronisation par l’orchestrateur
+
+L’orchestrateur authentifié utilise les deux routes `/service-accounts/territorial-imports` documentées dans OpenAPI. Il recense les ICPE une fois par zone, télécharge et vérifie le classeur annuel, puis transmet ses données normalisées en JSON, établissement par établissement. Deux réponses métier GIDAF autorisent la transmission de la fiche seule, `no-analysis` et `unknown-site`. Une erreur technique est à réessayer.
+
+Côté API, `GIDAF_PDO_SCOPES` associe l’UUID du compte de service aux codes ou UUID des zones autorisées, par exemple `{"<uuid-du-compte>":["sage-SAGE06025"]}`. `GIDAF_PDO_TICKET_SECRET` est une clé aléatoire dédiée, identique sur les instances API du même environnement. Un ticket lie le compte, la zone et les données de l’établissement pendant 24 heures. Les autorisations et l’appartenance géographique sont revérifiées à l’ingestion. Par défaut, les requêtes simulent l’import. Une application explicite utilise la même transaction et les mêmes règles de rapprochement que la commande locale.

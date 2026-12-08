@@ -3549,6 +3549,117 @@ paths:
       responses:
         '200': {description: Résultat du traitement ; consulter imported et les diagnostics de rapprochement.}
         default: {$ref: '#/components/responses/Error'}
+  /service-accounts/territorial-imports/sites:
+    get:
+      operationId: listTerritorialImportSites
+      summary: Recenser les établissements d’un fournisseur dans une zone autorisée
+      description: L’inventaire renvoie un ticket de 24 heures par établissement, réservé au compte et à la zone.
+      security: [{BearerAuth: []}]
+      parameters:
+        - {in: query, name: provider, required: true, schema: {type: string, enum: [gidaf-pdo]}}
+        - {in: query, name: zone, required: true, schema: {type: string, maxLength: 128}, description: Code ou UUID de zone PE}
+      responses:
+        '200':
+          description: Inventaire géographique, départements interrogés et anomalies éventuelles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [zone, departments, sites, issues]
+                properties:
+                  zone: {type: object, required: [id, code, name, type]}
+                  departments: {type: array, items: {type: string}}
+                  sites:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, siret, name, ticket]
+                      properties:
+                        code: {type: string, pattern: '^[0-9]{10}$'}
+                        siret: {type: [string, 'null']}
+                        name: {type: [string, 'null']}
+                        ticket: {type: string}
+                  issues: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Error'}
+  /service-accounts/territorial-imports/ingestions:
+    post:
+      operationId: ingestTerritorialImportSite
+      summary: Simuler ou appliquer l’import annuel normalisé d’un établissement
+      description: >-
+        Maximum 8 Mio de JSON. La simulation est le mode par défaut. Les absences
+        métier identifiées peuvent actualiser la fiche établissement. Les erreurs
+        de téléchargement ou de lecture ne sont pas des statuts d’ingestion.
+      security: [{BearerAuth: []}]
+      parameters:
+        - {in: header, name: X-Gidaf-Site-Ticket, required: true, schema: {type: string, maxLength: 12000}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider, zone, year, status]
+              properties:
+                provider: {type: string, enum: [gidaf-pdo]}
+                zone: {type: string, maxLength: 128}
+                year: {type: integer, minimum: 1000, maximum: 9999}
+                dryRun: {type: boolean, default: true}
+                status: {type: string, enum: [ok, no-analysis, unknown-site]}
+                workbook:
+                  type: object
+                  description: Obligatoire si status vaut ok, absent sinon. Le producteur vérifie la synthèse, le code, l’année et la thématique du classeur.
+                  required: [code, name, siret, points, issues]
+                  properties:
+                    code: {type: string, pattern: '^[0-9]{10}$'}
+                    name: {type: string}
+                    siret: {type: [string, 'null']}
+                    points:
+                      type: array
+                      maxItems: 1000
+                      items:
+                        type: object
+                        required: [name, flowType, nature, waterBodyType, latitude, longitude, identifiers, reliable, measures, detail]
+                        properties:
+                          name: {type: string}
+                          flowType: {oneOf: [{type: string, enum: [PRELEVEMENT, REJET]}, {type: 'null'}]}
+                          nature: {oneOf: [{type: string, enum: [AEP, NAPPE]}, {type: 'null'}]}
+                          waterBodyType: {oneOf: [{type: string, enum: [SOUTERRAIN, SUPERFICIELLE, TRANSITION]}, {type: 'null'}]}
+                          latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
+                          longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
+                          identifiers: {type: object, required: [codeAIOT]}
+                          reliable: {type: boolean}
+                          detail: {type: array, items: {type: object}}
+                          measures:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, start, end, unit, value]
+                              properties:
+                                type: {type: string, enum: [index, volume]}
+                                start: {type: string, format: date}
+                                end: {type: string, format: date}
+                                unit: {type: string, enum: [m3]}
+                                value: {type: number, minimum: 0}
+                                meter: {type: string}
+                    issues: {type: array, items: {type: object}}
+      responses:
+        '200':
+          description: Résultat de la simulation ou de la transaction validée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, year, status, dryRun, counts, volumeImpact, issues]
+                properties:
+                  code: {type: string}
+                  year: {type: integer}
+                  status: {type: string, enum: [ok, no-analysis, unknown-site]}
+                  dryRun: {type: boolean}
+                  counts: {type: object, required: [establishments, points, exploitations, measures], additionalProperties: {type: object, additionalProperties: {type: integer}}}
+                  volumeImpact: {type: object, required: [incoming, replaced, difference], additionalProperties: {type: number}, description: Volumes en m³ des seules valeurs créées ou corrigées.}
+                  issues: {type: array, items: {type: object}}
+        default: {$ref: '#/components/responses/Error'}
   /service-accounts/meter-streams:
     get:
       operationId: getMeterStreamContext

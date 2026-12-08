@@ -57,7 +57,7 @@ function chooseDeclarant(rows, site, ref) {
   const sameCode = rows.filter(row => row.userId === ref?.declarantUserId || knownSiteCodes(row).includes(site.code))
   const unassigned = rows.filter(row => !knownSiteCodes(row).length)
   if (ref && !sameCode.some(row => row.userId === ref.declarantUserId)) return blocked('ESTABLISHMENT_IDENTITY_CONFLICT')
-  if (!sameCode.length && unassigned.length && site.sharedSiretCodes?.length > 1) {
+  if (!sameCode.length && unassigned.length && (site.hasSharedSiret || site.sharedSiretCodes?.length > 1)) {
     return blocked('SHARED_SIRET_REQUIRES_MATCH', unassigned.map(row => row.userId))
   }
   const matches = sameCode.length ? sameCode : unassigned

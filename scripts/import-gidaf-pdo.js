@@ -7,22 +7,10 @@ import path from 'node:path'
 import {prisma, pgPool} from '../db/prisma.js'
 import {discoverSites, fetchGidafWorkbook} from './gidaf-pdo/discovery.js'
 import {parseGidafWorkbook} from './gidaf-pdo/workbook.js'
-import {reconcileEstablishment} from './gidaf-pdo/storage.js'
+import {reconcileGidafSite} from './gidaf-pdo/storage.js'
 import {runGidafPilot, saveReport} from './gidaf-pdo/report.js'
 
 const usage = 'node scripts/import-gidaf-pdo.js --zone <code ou UUID> --annee <AAAA> [--dry-run | --apply] [--sortie <nouveau répertoire>]'
-async function reconcile(input) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await prisma.$transaction(async tx => {
-        if (!input.apply) await tx.$executeRaw`SET TRANSACTION READ ONLY`
-        return reconcileEstablishment(tx, input)
-      }, {isolationLevel: input.apply ? 'Serializable' : 'RepeatableRead', timeout: 120_000})
-    } catch (error) {
-      if (!input.apply || error.code !== 'P2034' || attempt >= 2) throw error
-    }
-  }
-}
 
 try {
   const {values} = parseArgs({options: {
@@ -49,7 +37,7 @@ try {
     const discovery = await discoverSites(prisma, values.zone)
     console.log(`${discovery.sites.length} établissements dans ${discovery.zone.name}.`)
     const report = await runGidafPilot({
-      discovery, database, year, apply, fetchGidafWorkbook, parseGidafWorkbook, reconcile,
+      discovery, database, year, apply, fetchGidafWorkbook, parseGidafWorkbook, reconcile: input => reconcileGidafSite(prisma, input),
       onProgress: (done, total) => {
         if (done % 25 === 0 || done === total) console.log(`${done}/${total} établissements traités`)
       }

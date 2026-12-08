@@ -1,3 +1,5 @@
+import {Prisma} from '@prisma/client'
+import createHttpError from 'http-errors'
 import {resolveEstablishment, resolvePoint, resolveExploitation, pointSlug} from './referential.js'
 import {reconcileMeasures} from './measurements.js'
 
@@ -72,4 +74,36 @@ export async function reconcileEstablishment(tx, {site, workbook, year, zoneId, 
   const counts = {establishments: tally([establishment.action]), points: tally(points.map(row => row.action)),
     exploitations: tally(points.map(row => row.exploitationAction)), measures: tally(measures.map(row => row.action))}
   return {establishment, points, measures, issues, counts}
+}
+
+export async function reconcileGidafSite(client, input) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.$transaction(async tx => {
+        if (!input.apply) await tx.$executeRaw`SET TRANSACTION READ ONLY`
+        if (input.verifySiteLocation) {
+          const [current] = await tx.$queryRaw`SELECT 1 FROM "Zone" WHERE id = ${input.zoneId}::uuid
+            AND ST_Covers(coordinates, ST_SetSRID(ST_MakePoint(${input.site.longitude}::float8, ${input.site.latitude}::float8), 4326))`
+          if (!current) throw createHttpError(403, 'L’établissement ne se trouve plus dans la zone.')
+        }
+        return reconcileEstablishment(tx, input)
+      }, {isolationLevel: input.apply ? 'Serializable' : 'RepeatableRead', timeout: 120_000})
+    } catch (error) {
+      if (!input.apply || !['P2034', 'P2002'].includes(error.code) || attempt >= 2) throw error
+    }
+  }
+}
+
+// Previously published values may appear against several new rows when a monthly
+// total becomes daily values. Subtract each replaced measurement only once.
+export function volumeImpact(measures) {
+  const prior = new Map()
+  let incoming = new Prisma.Decimal(0)
+  for (const row of measures) {
+    if (row.metric !== 'volume' || !['created', 'updated'].includes(row.action)) continue
+    incoming = incoming.plus(row.gidafValue)
+    for (const old of row.peValues) prior.set(old.id, old.value)
+  }
+  const replaced = [...prior.values()].reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0))
+  return {incoming: incoming.toNumber(), replaced: replaced.toNumber(), difference: incoming.minus(replaced).toNumber()}
 }
