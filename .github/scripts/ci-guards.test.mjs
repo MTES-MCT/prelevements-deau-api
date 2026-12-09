@@ -13,8 +13,11 @@ test('the container, package engines and CI use the same patched Node release', 
   const lockfile = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'))
   const dockerfile = readFileSync(new URL('../../deploy/Dockerfile', import.meta.url), 'utf8')
   assert.match(version, /^\d+\.\d+\.\d+$/)
-  assert.ok(dockerfile.startsWith(`FROM node:${version}-alpine`))
-  assert.match(dockerfile.split('\n')[0], /@sha256:[a-f0-9]{64} AS base$/)
+  const archive = dockerfile.split('\n').find(line => line.startsWith('ADD --checksum='))
+  assert.match(archive, /^ADD --checksum=sha256:[a-f0-9]{64} /)
+  assert.ok(archive.endsWith(` https://nodejs.org/dist/v${version}/node-v${version}-linux-x64-musl.tar.gz /node.tar.gz`))
+  assert.match(dockerfile, /^FROM alpine:[\d.]+@sha256:[a-f0-9]{64} AS base$/m)
+  assert.ok(dockerfile.includes(`ENV NODE_VERSION=${version}\n`))
   assert.equal(manifest.engines.node, `>= ${version} < 25`)
   assert.deepEqual(lockfile.packages[''].engines, manifest.engines)
   for (const file of ['quality.yml', 'default.yml', 'openapi-lint.yml', 'deploy-testing.yml', 'deploy-demo.yml', 'deploy-prod.yml']) {

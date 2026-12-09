@@ -68,7 +68,7 @@
     "lodash-es": "^4.18.1",
     "mjml": "^5.4.1",
     "moment": "^2.30.1",
-    "mongodb": "^7.6.0",
+    "mongodb": "^7.8.0",
     "morgan": "^1.12.1",
     "multer": "^2.4.0",
     "nodemailer": "^10.0.3",
@@ -112,9 +112,21 @@
     ]
   },
   "overrides": {
-    "glob@13.0.6": "14.0.2",
-    "minimatch@10.2.5": "11.0.1",
-    "minimatch@10.2.6": "11.0.1",
+    "@mapbox/node-pre-gyp@2.0.3": {
+      "tar": "8.1.0"
+    },
+    "@stoplight/spectral-ruleset-bundler": {
+      "@rollup/plugin-commonjs": "28.0.9"
+    },
+    "archiver-utils": {
+      "glob": "14.0.7"
+    },
+    "exceljs": {
+      "unzipper": "0.12.5"
+    },
+    "glob@13.0.6": "14.0.7",
+    "minimatch@10.2.5": "11.0.10",
+    "minimatch@10.2.6": "11.0.10",
     "@prisma/config@7.10.0": {
       "deepmerge-ts": "8.0.2",
       "effect": "3.22.1"
@@ -135,7 +147,7 @@
     "@scarf/scarf": false
   },
   "engines": {
-    "node": ">= 24.22.3 < 25",
+    "node": ">= 24.24.0 < 25",
     "npm": ">= 11.19.1 < 12"
   },
   "ava": {

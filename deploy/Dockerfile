@@ -1,4 +1,12 @@
-FROM node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM scratch AS node-archive
+ADD --checksum=sha256:d1925d6e631a2182b4982b0fd694e4e8a5aedee3dae26c82d5f47b13acc616b6 https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64-musl.tar.gz /node.tar.gz
+
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS base
+ENV NODE_VERSION=24.24.0
+RUN --mount=from=node-archive,target=/dist \
+    apk add --no-cache libatomic libstdc++ \
+    && tar -xzf /dist/node.tar.gz --strip-components=1 -C /usr/local \
+    && test "$(node --version)" = "v$NODE_VERSION"
 # Keep patched zlib and OpenSSL packages when the base image or build cache predates them.
 RUN apk upgrade --no-cache && apk add --no-cache 'zlib>=1.4-r0' 'openssl>=3.5.9-r1'
 WORKDIR /app
