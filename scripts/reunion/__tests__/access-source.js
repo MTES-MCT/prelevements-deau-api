@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {promisify} from 'node:util'
 import test from 'ava'
-import {ZONE_PERMISSION_CATALOG, ZONE_PERMISSION_CODES, READ_ONLY_ZONE_PERMISSIONS} from '../../../lib/constants/zone-permissions.js'
+import {ZONE_PERMISSION_CATALOG, LEGACY_ZONE_ADMIN_PERMISSIONS, READ_ONLY_ZONE_PERMISSIONS} from '../../../lib/constants/zone-permissions.js'
 import {loadAccessSource, parseAccessRows} from '../lib/access-source.js'
 
 const runFile = promisify(execFile)
@@ -53,7 +53,7 @@ test('applies the explicit target role and the 26 source permissions including e
   t.deepEqual(result.entries.map(entry => entry.role), ['INSTRUCTOR', 'DECLARANT', 'INSTRUCTOR', 'INSTRUCTOR'])
   t.deepEqual(result.entries[0].permissions, readCodes)
   t.deepEqual(result.entries[1].permissions, [])
-  t.deepEqual(result.entries[3].permissions, ZONE_PERMISSION_CODES)
+  t.deepEqual(result.entries[3].permissions, LEGACY_ZONE_ADMIN_PERMISSIONS)
   t.true(result.entries.every(entry => entry.isAdmin === false))
   t.deepEqual(result.readPermissions.filter(code => !READ_ONLY_ZONE_PERMISSIONS.includes(code)), ['pp.export', 'exploitation.export', 'declarant.export', 'export.volumes'])
   t.deepEqual(READ_ONLY_ZONE_PERMISSIONS.filter(code => !result.readPermissions.includes(code)), ['exploitation.volumes.read', 'declarant.declaration-type.read', 'declarant.email-alias.read'])

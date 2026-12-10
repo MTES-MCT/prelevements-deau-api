@@ -84,6 +84,7 @@ La colonne **Dépend de** est vide lorsque le droit peut être attribué seul.
 | Agents de la zone | Retirer un agent de la zone | `zone.agent.remove` | Suppression | `zone.agent.detail.read` |
 | Agents de la zone | Envoyer ou renvoyer les emails d'accès | `zone.agent.notify` | Envoi | `zone.agent.detail.read` |
 | Exports de données | Créer, consulter, télécharger et supprimer ses exports de mesures | `export.volumes` | Export | |
+| Exports de données | Télécharger le classeur de campagne des préleveurs, compteurs et points de la zone | `export.agence-eau` | Export | Attribution individuelle explicite |
 
 ## Rattachement des déclarants aux zones
 
@@ -105,7 +106,7 @@ La migration est additive et conserve temporairement `InstructorZone.isAdmin` po
 
 ## Contrôle de cohérence
 
-Le catalogue exécutable se trouve dans `lib/constants/zone-permissions.js`. La documentation, la migration de données, l'API de catalogue et les tests doivent contenir exactement les mêmes codes. Le script `npm run audit:zone-agent-permissions` contrôle les droits inconnus, les dépendances manquantes, les habilitations vides, les zones sans gestionnaire actif, les déclarants sans zone et les rattachements dérivés qui ne sont plus soutenus par une relation métier. Il signale séparément les zones sans gestionnaire local ; elles restent administrables tant qu'au moins un administrateur global actif existe.
+Le catalogue exécutable se trouve dans `lib/constants/zone-permissions.js`. La documentation et l’API de catalogue couvrent chaque droit. Les migrations historiques et leurs tests conservent les droits effectivement attribués à l’époque. Le script `npm run audit:zone-agent-permissions` contrôle les droits inconnus, les dépendances manquantes, les habilitations vides, les zones sans gestionnaire actif, les déclarants sans zone et les rattachements dérivés qui ne sont plus soutenus par une relation métier. Il signale séparément les zones sans gestionnaire local ; elles restent administrables tant qu'au moins un administrateur global actif existe.
 
 ## Déploiement
 

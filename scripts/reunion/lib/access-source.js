@@ -7,7 +7,7 @@ import {
   getMissingPermissionDependencies,
   sortZonePermissions,
   ZONE_PERMISSION_CATALOG,
-  ZONE_PERMISSION_CODES
+  LEGACY_ZONE_ADMIN_PERMISSIONS
 } from '../../../lib/constants/zone-permissions.js'
 
 const runFile = promisify(execFile)
@@ -134,7 +134,7 @@ function parseEntry({row, field}, {effectiveDate, readPermissions, warnings}) {
         throw new Error(`Droits agent non définis à la ligne ${row}`)
       }
 
-      permissions = [...(detail === 'lecture seule' ? readPermissions : ZONE_PERMISSION_CODES)]
+      permissions = [...(detail === 'lecture seule' ? readPermissions : LEGACY_ZONE_ADMIN_PERMISSIONS)]
     } else {
       throw new Error(`Rôle cible inconnu à la ligne ${row}`)
     }
@@ -206,7 +206,7 @@ export function parseAccessRows(rows, {effectiveDate, permissionRows, source} = 
     closed: count(entry => entry.status === 'CLOSED'),
     agents: count(entry => entry.role === 'INSTRUCTOR'),
     readOnlyAgents: count(entry => entry.role === 'INSTRUCTOR' && entry.permissions.length === readPermissions.length),
-    writeAgents: count(entry => entry.role === 'INSTRUCTOR' && entry.permissions.length === ZONE_PERMISSION_CODES.length),
+    writeAgents: count(entry => entry.role === 'INSTRUCTOR' && entry.permissions.length === LEGACY_ZONE_ADMIN_PERMISSIONS.length),
     declarants: count(entry => entry.role === 'DECLARANT'),
     warnings
   }

@@ -22,6 +22,107 @@ tags:
   - name: Stats
   - name: Zones
 paths:
+  /exports/options:
+    get:
+      operationId: getDataExportOptions
+      summary: Obtenir les options de ses exports
+      description: Les zones de mesures et les zones Agence dépendent de droits territoriaux distincts. Le millésime est l’année de clôture de la campagne en octobre.
+      security: [{BearerAuth: []}]
+      responses:
+        '200':
+          description: Options des mesures et des campagnes Agence, par habilitation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  zones: {$ref: '#/components/schemas/ExportZoneOptions'}
+                  agency:
+                    type: object
+                    required: [zones, years, yearsByZone, currentYear, defaultYear]
+                    properties:
+                      zones: {$ref: '#/components/schemas/ExportZoneOptions'}
+                      years: {type: array, items: {type: integer}}
+                      yearsByZone:
+                        type: object
+                        description: Millésimes disponibles par identifiant de zone, par ordre décroissant.
+                        additionalProperties: {type: array, items: {type: integer}}
+                      currentYear: {type: integer}
+                      defaultYear: {type: [integer, 'null']}
+        default: {$ref: '#/components/responses/Error'}
+  /exports:
+    get:
+      operationId: listMyDataExports
+      summary: Consulter ses demandes d’export
+      description: Retourne les demandes du compte selon ses habilitations en cours.
+      security: [{BearerAuth: []}]
+      responses:
+        '200':
+          description: Historique personnel
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDataExport
+      summary: Demander un classeur de mesures ou un export annuel Agence de l’eau
+      description: Traitement asynchrone. Sans zone explicite, le périmètre est figé aux zones accessibles pour ce format. Pour 2026 la campagne va du 1er novembre 2025 au 31 octobre 2026.
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [kind, year]
+                  additionalProperties: false
+                  properties:
+                    kind: {type: string, const: agence-eau}
+                    year: {type: integer, minimum: 1001, example: 2026}
+                    zoneIds: {type: array, items: {type: string, format: uuid}}
+                - type: object
+                  required: [startDate, endDate]
+                  properties:
+                    kind: {type: string, const: measures}
+                    startDate: {type: string, format: date}
+                    endDate: {type: string, format: date}
+                    zoneIds: {type: array, items: {type: string, format: uuid}}
+                    usageIds: {type: array, items: {type: string, format: uuid}}
+                    sandreZoneIds: {type: array, items: {type: string, format: uuid}}
+                    waterBodyTypes: {type: array, items: {type: string}}
+                    includeMeterReadings: {type: boolean}
+      responses:
+        '202':
+          description: Demande enregistrée. filters contient le format, la campagne et les zones retenues pour les exports Agence.
+        default: {$ref: '#/components/responses/Error'}
+  /exports/{exportId}:
+    parameters:
+      - {$ref: '#/components/parameters/DataExportId'}
+    get:
+      operationId: getMyDataExport
+      summary: Suivre une demande d’export
+      description: Réservé au propriétaire habilité.
+      security: [{BearerAuth: []}]
+      responses:
+        '200': {description: Demande et statut de génération}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteMyDataExport
+      summary: Supprimer un export terminé
+      description: Supprime le fichier stocké et la demande du propriétaire habilité.
+      security: [{BearerAuth: []}]
+      responses:
+        '204': {description: Export supprimé}
+        default: {$ref: '#/components/responses/Error'}
+  /exports/{exportId}/download:
+    parameters:
+      - {$ref: '#/components/parameters/DataExportId'}
+    get:
+      operationId: downloadMyDataExport
+      summary: Télécharger son classeur
+      description: Contrôle le propriétaire et les droits en cours sur les zones du fichier avant de délivrer le lien privé.
+      security: [{BearerAuth: []}]
+      responses:
+        '200': {description: Demande et lien de téléchargement temporaire}
+        default: {$ref: '#/components/responses/Error'}
   /campaigns:
     get:
       tags: [Campagnes]
@@ -3956,6 +4057,11 @@ components:
       scheme: bearer
       bearerFormat: opaque
   parameters:
+    DataExportId:
+      in: path
+      name: exportId
+      required: true
+      schema: {type: string, format: uuid}
     ExploitationFilter:
       in: query
       name: exploitationId
@@ -4167,6 +4273,17 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    ExportZoneOptions:
+      type: array
+      items:
+        type: object
+        required: [id, code, name, type, label]
+        properties:
+          id: {type: string, format: uuid}
+          code: {type: string}
+          name: {type: string}
+          type: {type: string}
+          label: {type: string}
     TerritorialVolumeImpact:
       type: object
       description: Volumes en m³ des seules valeurs créées ou corrigées.

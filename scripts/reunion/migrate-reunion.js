@@ -61,7 +61,7 @@ import {
 } from './lib/runtime.js'
 import {
   READ_ONLY_ZONE_PERMISSIONS,
-  ZONE_PERMISSION_CODES
+  LEGACY_ZONE_ADMIN_PERMISSIONS
 } from '../../lib/constants/zone-permissions.js'
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url)
@@ -1038,7 +1038,7 @@ async function importExploitations({prisma, inputs, maps, report, zone, usagesBy
 }
 
 async function syncInstructorZone({transaction, instructorUserId, zoneId, role, startDate}) {
-  const permissions = role === 'editor' ? ZONE_PERMISSION_CODES : READ_ONLY_ZONE_PERMISSIONS
+  const permissions = role === 'editor' ? LEGACY_ZONE_ADMIN_PERMISSIONS : READ_ONLY_ZONE_PERMISSIONS
   const isAdmin = role === 'editor'
   let instructorZone = await transaction.instructorZone.findUnique({
     where: {instructorUserId_zoneId: {instructorUserId, zoneId}},
@@ -1797,7 +1797,7 @@ async function verifyAgentSemantics(prisma, references) {
       const sourceRole = (item.roles ?? [])
         .find(role => role.territoire === TERRITORY_CODE)?.role
       const expectedPermissions = sourceRole === 'editor'
-        ? [...ZONE_PERMISSION_CODES].sort()
+        ? [...LEGACY_ZONE_ADMIN_PERMISSIONS].sort()
         : [...READ_ONLY_ZONE_PERMISSIONS].sort()
       const zone = row.instructorZones[0]
       expected['user.email'] = normalizeEmail(item.email)
@@ -2065,7 +2065,7 @@ async function verifyRelationalInvariants({
 
     const role = (item.roles ?? []).find(entry => entry.territoire === TERRITORY_CODE)?.role
     expectedAgentPermissions += role === 'editor'
-      ? ZONE_PERMISSION_CODES.length
+      ? LEGACY_ZONE_ADMIN_PERMISSIONS.length
       : READ_ONLY_ZONE_PERMISSIONS.length
   }
 

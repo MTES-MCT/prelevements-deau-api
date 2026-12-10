@@ -4,7 +4,7 @@ import {getPostgresConnectionOptions} from '../../../db/connection-options.js'
 
 import {
   READ_ONLY_ZONE_PERMISSIONS,
-  ZONE_PERMISSION_CODES
+  LEGACY_ZONE_ADMIN_PERMISSIONS
 } from '../../../lib/constants/zone-permissions.js'
 import {resetPersonaAuthentication} from './seed-authentication.js'
 
@@ -1448,7 +1448,7 @@ function buildMeterPointRecords(dataset, descriptors) {
 
 function permissionsForAccess(access) {
   if (access === 'FULL') {
-    return ZONE_PERMISSION_CODES
+    return LEGACY_ZONE_ADMIN_PERMISSIONS
   }
 
   if (access === 'READ_ONLY') {

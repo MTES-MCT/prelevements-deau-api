@@ -377,7 +377,7 @@ async function main() {
     throw new Error(`Refus : DEMO_DATABASE_APP_USER doit valoir ${EXPECTED_DEMO_APPLICATION_USER}.`)
   }
 
-  const [{prisma}, {ZONE_PERMISSION_CODES}, {hashSecret, verifySecret}] = await Promise.all([
+  const [{prisma}, {LEGACY_ZONE_ADMIN_PERMISSIONS}, {hashSecret, verifySecret}] = await Promise.all([
     import('../../db/prisma.js'),
     import('../../lib/constants/zone-permissions.js'),
     import('../../lib/util/secrets.js')
@@ -396,7 +396,7 @@ async function main() {
 
     const zone = await validateReferences(prisma)
     await prisma.$transaction(async transaction => {
-      await upsertInstructor(transaction, zone.id, ZONE_PERMISSION_CODES)
+      await upsertInstructor(transaction, zone.id, LEGACY_ZONE_ADMIN_PERMISSIONS)
       await upsertServiceAccount(transaction, {
         clientId,
         clientSecret,
