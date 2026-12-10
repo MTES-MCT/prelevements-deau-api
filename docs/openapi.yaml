@@ -22,6 +22,24 @@ tags:
   - name: Stats
   - name: Zones
 paths:
+  /exports/glossary:
+    get:
+      operationId: getDataExportGlossary
+      summary: Lire le lexique des exports autorisés
+      description: Présente les définitions dans l’ordre des colonnes de chaque feuille. Les relevés physiques des compteurs sont réservés aux administrateurs.
+      security: [{BearerAuth: []}]
+      responses:
+        '200':
+          description: Rubriques par format accessible
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  volumes: {$ref: '#/components/schemas/ExportGlossarySections'}
+                  agence-eau: {$ref: '#/components/schemas/ExportGlossarySections'}
+        default: {$ref: '#/components/responses/Error'}
   /exports/options:
     get:
       operationId: getDataExportOptions
@@ -4273,6 +4291,21 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    ExportGlossarySections:
+      type: array
+      items:
+        type: object
+        required: [name, fields]
+        properties:
+          name: {type: string}
+          fields:
+            type: array
+            items:
+              type: object
+              required: [name, description]
+              properties:
+                name: {type: string}
+                description: {type: string}
     ExportZoneOptions:
       type: array
       items:
