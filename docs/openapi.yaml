@@ -1273,6 +1273,46 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminAgentDetail'}
         default: {$ref: '#/components/responses/Error'}
+  /declarations/validate-files:
+    post:
+      tags: [Declarations]
+      operationId: validateDeclarationFiles
+      summary: Vérifier les fichiers avant le dépôt
+      description: >-
+        Prévalidation sans création de dossier ni stockage, après contrôle des droits et analyse antivirus.
+        Chaque fichier Réunion reçoit un rapport. Les avertissements accompagnent le dépôt et les erreurs le bloquent.
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, files]
+              properties:
+                type: {type: string}
+                declarantUserId: {$ref: '#/components/schemas/Uuid'}
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items: {type: string, format: binary, description: Limite de 50 Mo par fichier.}
+      responses:
+        '200':
+          description: Diagnostics dans l’ordre des fichiers reçus
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, const: true}
+                  data:
+                    type: object
+                    properties:
+                      files:
+                        type: array
+                        items: {$ref: '#/components/schemas/DeclarationFileDiagnostics'}
+        default: {$ref: '#/components/responses/Error'}
   /declarations/prepare-upload:
     post:
       tags: [Declarations]
@@ -1299,6 +1339,8 @@ paths:
         Les anciens formats restent acceptés ; les lignes ambiguës sont conservées
         pour rapprochement, sans attribution arbitraire à une exploitation.
         Chaque nouveau fichier est analysé par ClamAV avant enregistrement.
+        Les fichiers des formats Réunion sont contrôlés de nouveau à la soumission.
+        Une erreur dans un seul fichier bloque toute la déclaration (422).
         Tout le dépôt est refusé si un fichier est infecté ou ne peut pas être entièrement
         analysé (422), ou si le scanner est indisponible ou dépasse 180 secondes (503).
         Aucun fichier du dépôt n'est alors stocké et aucun traitement n'est déclenché.
@@ -1688,6 +1730,42 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         default: {$ref: '#/components/responses/Error'}
+  /declarations/{declarationId}/verification:
+    post:
+      tags: [Declarations]
+      operationId: changeDeclarationVerification
+      summary: Modifier la vérification d’une déclaration ou ajouter une note interne
+      description: >-
+        Réservé aux administrateurs et aux agents habilités sur l’ensemble de la déclaration, en session humaine sans impersonation.
+        La révision inclut les notes. NOTE exige une note non vide. UNDO restaure le statut précédant la vérification.
+      security: [{BearerAuth: []}]
+      parameters:
+        - $ref: '#/components/parameters/DeclarationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, revision]
+              properties:
+                action: {type: string, enum: [VERIFY, CLARIFY, UNDO, NOTE]}
+                revision: {type: integer, minimum: 0}
+                note: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: Statut, révision et historique mis à jour
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, const: true}
+                  data: {$ref: '#/components/schemas/Declaration'}
+        '409':
+          description: Révision obsolète, transition impossible ou déclaration retirée
+        default: {$ref: '#/components/responses/Error'}
   /declarations/{declarationId}/withdrawal/preview:
     post:
       tags: [Declarations]
@@ -1776,6 +1854,13 @@ paths:
       summary: Lister les sources instructeur
       description: Retourne les sources visibles par l'instructeur connecté ou l'administrateur. La projection optionnelle summary conserve les résumés, dates, totaux et bénéficiaires autorisés (y compris METER), sans les champs détaillés inutiles à la liste. Sans view, le contrat historique reste inchangé.
       parameters:
+        - name: verificationStatuses
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/VerificationStatus'}
         - name: view
           in: query
           schema: {type: string, enum: [summary]}
@@ -5904,6 +5989,29 @@ components:
         passwordSetAt: {type: [string, 'null'], format: date-time}
         activationCreatedAt: {type: [string, 'null'], format: date-time}
         activationExpiresAt: {type: [string, 'null'], format: date-time}
+    VerificationStatus:
+      type: string
+      enum: [NON_VERIFIE, A_CLARIFIER, VERIFIE]
+    DeclarationFileDiagnostics:
+      type: object
+      properties:
+        filename: {type: string}
+        validationReport:
+          type: [object, 'null']
+          properties:
+            version: {type: string}
+            errors:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: {type: string}
+                  severity: {type: string, enum: [error, warning]}
+                  message: {type: string}
+                  sheet: {type: string}
+                  row: {type: integer}
+                  column: {type: [string, integer]}
+                  cell: {type: string}
     Declaration:
       type: object
       additionalProperties: true
@@ -5913,6 +6021,28 @@ components:
         type: {type: string}
         withdrawnAt: {type: [string, 'null'], format: date-time}
         canWithdrawFile: {type: boolean}
+        files:
+          type: array
+          items: {$ref: '#/components/schemas/DeclarationFileDiagnostics'}
+        verificationStatus: {$ref: '#/components/schemas/VerificationStatus'}
+        verificationRevision: {type: integer, minimum: 0}
+        canVerify: {type: boolean}
+        verificationEvents:
+          type: array
+          description: Historique interne réservé aux agents autorisés couvrant la déclaration entière.
+          items:
+            type: object
+            properties:
+              id: {$ref: '#/components/schemas/Uuid'}
+              revision: {type: integer}
+              action: {type: string, enum: [VERIFY, CLARIFY, UNDO, NOTE, IMPORT, RESET]}
+              previousStatus: {$ref: '#/components/schemas/VerificationStatus'}
+              status: {$ref: '#/components/schemas/VerificationStatus'}
+              author: {type: [string, 'null']}
+              origin: {type: string, enum: [DN, PE]}
+              note: {type: [string, 'null']}
+              occurredAt: {type: [string, 'null'], format: date-time}
+              createdAt: {type: string, format: date-time}
         processingStatus: {type: string, enum: [CREATED, UPLOADED, QUEUED, PROCESSING, COMPLETED, FAILED, WITHDRAWN]}
         status: {type: string}
         createdAt: {type: string, format: date-time}
@@ -6987,6 +7117,7 @@ components:
       additionalProperties: true
       properties:
         id: {type: string}
+        verificationStatus: {$ref: '#/components/schemas/VerificationStatus'}
         metricTypeCode: {type: string}
         pointId: {$ref: '#/components/schemas/Uuid'}
         exploitationId: {type: [string, 'null'], format: uuid}
@@ -7017,6 +7148,9 @@ components:
       additionalProperties: true
       required: [metricTypeCode, frequency, distribution]
       properties:
+        hasUnverifiedDeclarations:
+          type: boolean
+          description: Indication réservée aux agents lorsqu’au moins une déclaration contribuant à la série reste non vérifiée ou à clarifier.
         metricTypeCode: {type: string}
         frequency:
           type: string
