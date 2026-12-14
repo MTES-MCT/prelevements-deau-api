@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {archiveDisposition, deletionInventory} from '../../lib/declaration-importer/dn-status.js'
 import process from 'node:process'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
@@ -52,8 +53,8 @@ async function verifySeries(prisma, chunk, expected) {
   return {ok, actual: stats._count._all, expected: expected.length, samples: samples.length, samplesMatch}
 }
 
-export async function verifyHistory({archive, prepared, targetEnv, reportFile, sourcePolicy = 'accepted', target = 'local', ...targetOptions}) {
-  if (sourcePolicy !== 'accepted') throw new Error('Seuls les dossiers DN acceptés peuvent être repris')
+export async function verifyHistory({archive, prepared, targetEnv, reportFile, sourcePolicy = 'verification', target = 'local', ...targetOptions}) {
+  if (!['accepted', 'verification'].includes(sourcePolicy)) throw new Error('Politique de reprise DN inconnue')
   process.umask(0o077)
   const configuration = await loadEnv(targetEnv)
   Object.assign(process.env, configuration, {SENTRY_DSN: ''})
@@ -61,10 +62,10 @@ export async function verifyHistory({archive, prepared, targetEnv, reportFile, s
   if (!preparation.startsWith(`${root}/`)) throw new Error('Préparation privée dans archive obligatoire')
   const manifestBytes = await verifiedBytes(path.join(preparation, 'manifest.json'), (await readFile(path.join(preparation, 'manifest.json.sha256'), 'utf8')).trim())
   const manifest = JSON.parse(manifestBytes)
-  const dn = JSON.parse(await readFile(path.join(root, 'dn/manifest.json')))
+  const dn = JSON.parse(await verifiedBytes(path.join(root, 'dn/manifest.json'), (await readFile(path.join(root, 'dn/manifest.json.sha256'), 'utf8')).trim()))
   const deleted = dn.deletedDossiers ?? JSON.parse(await verifiedBytes(path.join(root, 'dn/deletions.json'), (await readFile(path.join(root, 'dn/deletions.json.sha256'), 'utf8')).trim())).deleted
-  const deletions = new Map(deleted.map(item => [item.number, item]))
-  const sourceHash = historyPlanHash({preparationHash: digest(manifestBytes), deletions: deleted, sourcePolicy})
+  const deletions = deletionInventory(deleted, dn.pendingDeletedDossiers)
+  const sourceHash = historyPlanHash({preparationHash: digest(manifestBytes), deletions: [...deletions.values()], sourcePolicy})
   const context = await historyTarget({target, configuration, sourceHash, targetEnv, ...targetOptions})
   const {prisma, storage, close, attestation} = context
   let output
@@ -80,13 +81,14 @@ export async function verifyHistory({archive, prepared, targetEnv, reportFile, s
       const input = JSON.parse(await verifiedBytes(path.join(preparation, row.relativePath), row.sha256))
       const record = await prisma.externalDeclarationRecord.findUnique({where: {provider_externalId: {provider: 'DN', externalId: row.externalId}}})
       const result = {externalId: row.externalId}
-      if (deletions.get(row.number)?.reason === 'user_request') {
+      const archiveOnly = archiveDisposition(input, deletions.get(row.number), sourcePolicy)
+      if (archiveOnly === 'ARCHIVE_ONLY_USER_REQUEST') {
         report.counters.archiveOnly += 1
         if (record) report.failures.push({externalId: row.externalId, code: 'ARCHIVE_ONLY_RECORD_VISIBLE'})
         report.dossiers.push({...result, disposition: 'ARCHIVE_ONLY'})
         continue
       }
-      if (sourcePolicy === 'accepted' && !['accepte', 'accepté', 'accepted'].includes(input.sourceStatus)) {
+      if (archiveOnly) {
         report.counters.nonAcceptedArchived += 1
         if (record) report.failures.push({externalId: row.externalId, code: 'NON_ACCEPTED_RECORD_VISIBLE'})
         report.dossiers.push({...result, disposition: 'ARCHIVE_ONLY_NON_ACCEPTED'})
@@ -148,7 +150,7 @@ export async function verifyHistory({archive, prepared, targetEnv, reportFile, s
   } finally { try { restoreGlobals?.(); await output?.close() } finally { await close() } }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  const {values} = parseArgs({options: {...HISTORY_TARGET_OPTIONS, archive: {type: 'string'}, prepared: {type: 'string'}, 'target-env': {type: 'string'}, report: {type: 'string'}, 'source-policy': {type: 'string', default: 'accepted'}}})
+  const {values} = parseArgs({options: {...HISTORY_TARGET_OPTIONS, archive: {type: 'string'}, prepared: {type: 'string'}, 'target-env': {type: 'string'}, report: {type: 'string'}, 'source-policy': {type: 'string', default: 'verification'}}})
   verifyHistory({archive: values.archive, prepared: values.prepared, targetEnv: values['target-env'], reportFile: values.report, sourcePolicy: values['source-policy'], ...historyTargetArguments(values)})
     .then(report => { if (!report.ok) process.exitCode = 2 }).catch(error => { console.error(JSON.stringify({stage: 'history-verify-failed', error: error.name, code: error.code ?? null, message: error.message})); process.exitCode = 1 })
 }

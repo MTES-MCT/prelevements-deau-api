@@ -18,7 +18,7 @@ export function localFormatScope(content) {
   const {header, records} = readManifestContent(content)
   if (header.territory !== 'DEP-974') throw new Error('Référentiel hors Réunion')
   const ids = records.filter(row => row.kind === 'declarant').map(row => row.data.id_preleveur)
-  if (ids.length !== 244 || new Set(ids).size !== 244 || ids.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error('Périmètre attendu de 244 préleveurs absent')
+  if (ids.length < 244 || new Set(ids).size !== ids.length || ids.some(id => !Number.isSafeInteger(id) || id < 1)) throw new Error('Périmètre des préleveurs incomplet')
   return ids.map(id => `reunion:DEP-974:declarant:${id}`).sort()
 }
 
@@ -38,7 +38,7 @@ export async function enableLocalFormats({archive, targetEnv, effectiveDate, rep
     output = await reservePrivateReport(reportFile)
     const run = async tx => {
       const accounts = await tx.declarant.findMany({where: {sourceId: {in: sourceIds}, user: {deletedAt: null, role: 'DECLARANT'}}, select: {userId: true, sourceId: true}, orderBy: {sourceId: 'asc'}})
-      if (accounts.length !== 244) throw new Error('Les 244 préleveurs actifs ne sont pas tous présents')
+      if (accounts.length !== sourceIds.length) throw new Error('Les préleveurs actifs ne sont pas tous présents')
       const ids = accounts.map(item => item.userId)
       const outsideWhere = {OR: [{declarantUserId: {notIn: ids}}, {declarationType: {code: {notIn: FORMATS.map(format => format.code)}}}]}
       const beforeOther = await tx.declarantDeclarationType.findMany({where: outsideWhere, orderBy: {id: 'asc'}})
@@ -64,11 +64,11 @@ export async function enableLocalFormats({archive, targetEnv, effectiveDate, rep
             await tx.declarantDeclarationType.create({data: {declarantUserId: addition.declarantUserId, declarationTypeId: type.id, startDate: date}})
           }
         }
-        if (await tx.declarantDeclarationType.count({where: activeWhere}) !== 488) throw new Error('488 liens actifs attendus')
+        if (await tx.declarantDeclarationType.count({where: activeWhere}) !== accounts.length * FORMATS.length) throw new Error('Deux formats actifs par préleveur attendus')
         const afterOther = await tx.declarantDeclarationType.findMany({where: outsideWhere, orderBy: {id: 'asc'}})
         if (digest(JSON.stringify(beforeOther)) !== digest(JSON.stringify(afterOther))) throw new Error('Autres formats modifiés')
       }
-      return {planHash, preleveurs: accounts.length, activeBefore: existing.length, additions, activeAfter: apply ? 488 : existing.length + additions.length,
+      return {planHash, preleveurs: accounts.length, activeBefore: existing.length, additions, activeAfter: apply ? accounts.length * FORMATS.length : existing.length + additions.length,
         unrelatedFormatsSha256: digest(JSON.stringify(beforeOther)), verified: apply}
     }
     const result = apply ? await prisma.$transaction(run, {timeout: 120000}) : await run(prisma)

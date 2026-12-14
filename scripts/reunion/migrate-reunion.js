@@ -138,7 +138,7 @@ function asObjectIdStringSet(values) {
   return new Set(values.filter(Boolean).map(legacyId))
 }
 
-async function readSourceSnapshot(database) {
+export async function readSourceSnapshot(database) {
   const points = await database.collection('points_prelevement').find({
     territoire: TERRITORY_CODE,
     ...activeFilter()

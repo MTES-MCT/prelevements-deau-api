@@ -63,8 +63,13 @@ reçue. Les dates d'activité, totaux et caches sont rafraîchis au premier lot
 (retrait d'une publication précédente) puis au dernier (publication complète),
 sans rescanner l'historique à chaque fichier intermédiaire.
 La politique native existante `SKIP_NEW_CHUNK` écarte la série entière, même si
-le chevauchement est partiel ; toutes ses valeurs restent conservées. Cette
-reprise ne découpe pas une série et ne tranche pas entre valeurs contradictoires.
+le chevauchement est partiel ; toutes ses valeurs restent conservées. Après cette
+étape, seuls les dossiers DN concurrents font l'objet d'une sélection
+supplémentaire par mesure. À préleveur, point, nature, paramètre, profondeur
+et détail de suivi identiques, le dossier vérifié est prioritaire, puis le
+dernier dépôt. Les mesures entières conservées sont publiées par le mécanisme
+de récupération des séries natives. Les originaux et les arbitrages manuels
+sont préservés. Un changement de vérification recalcule la sélection.
 
 ### Récupérer les valeurs sans conflit
 
@@ -223,14 +228,20 @@ localement et les migrations Prisma appliquées avant les imports.
    l’usager restent dans l’archive et sont exclus des écrans et des données PE.
    Les dossiers acceptés expirés conservent leur décision historique, avec le
    motif d’archivage. Les suppressions sans contenu récupérable sont inventoriées.
-   La sélection `--source-policy accepted` est appliquée par défaut et est la
-   seule autorisée : les autres statuts DN restent archivés, sans enregistrement
-   applicatif ni déclaration PE.
+   La sélection par défaut `--source-policy verification` conserve les acceptés
+   (vérifiés), les dossiers en instruction (non vérifiés) et ceux en construction
+   (à clarifier). Les refus, classements sans suite, dossiers archivés et
+   suppressions demandées ou en attente restent hors PE. Une expiration
+   documentée conserve la décision d'acceptation. Le mode `accepted` reste
+   disponible pour les anciennes simulations. La vérification emploie la même
+   sélection. Le fichier d’origine et les anomalies sont conservés même sans
+   ligne exploitable. Le parseur v2 en mode historique conserve les valeurs
+   numériques hors limites. Une nouvelle version impose une préparation neuve.
    Reprendre avec `--apply` et un nouveau rapport
    pour importer. Les dossiers sans déclarant restent dans
    `ExternalDeclarationRecord` ; aucun compte fictif n'est créé. Cette sélection
    de l'historique ne limite pas les futurs dépôts : les deux formats Réunion
-   sont ouverts aux 244 préleveurs par l'étape `enable-local-formats.js`
+   sont ouverts aux préleveurs du référentiel par l'étape `enable-local-formats.js`
    décrite ci-dessous, indépendamment du statut de leurs anciens dossiers.
 8. `verify-history.js --archive <archive> --prepared <archive>/prepared-01 --target-env <archive>/runtime/target-local.env --report <archive>/history-verification.json`
    relit les objets S3 et contrôle les empreintes, associations, complétude,
@@ -324,9 +335,11 @@ les gardes décrits ci-dessous ; production reste refusée.
 ### Reprise sur testing après recette locale
 
 Déployer les migrations API avant l'import historique. Conserver les décisions
-de la préparation validée : dossiers acceptés uniquement, dossiers supprimés à
-la demande des usagers et autres statuts en archive, identités non résolues sans
-attribution. Les scripts n'envoient aucun courriel et ne démarrent aucun worker.
+de la préparation validée et les identités non résolues sans attribution.
+Une décision de vérification prise dans PE est prioritaire au rejeu. Les
+événements DN portent la date réelle et l'auteur du traitement correspondant
+quand ces informations sont documentées. Le champ `createdAt` de l'événement
+indique la date de reprise. Les scripts n'envoient aucun courriel et ne démarrent aucun worker.
 
 L'environnement cible doit conserver l'URL PostgreSQL native de testing avec
 `sslmode=verify-full` et son chemin de CA runtime. `--tunnel-port` change seulement
@@ -353,7 +366,7 @@ séparément `testing-declarations`, dans la région fr-par avec versioning acti
 6. Exécuter `enable-local-formats.js` avec `--target testing`, les mêmes options
    de transport, la date d'effet validée et une simulation neuve. L'application
    exige également simulation, confirmation et preuve de sauvegarde. Rejouer
-   pour vérifier les 488 liens et zéro ajout, sans modification des autres droits.
+   pour vérifier les deux liens par préleveur et zéro ajout, sans modification des autres droits.
 
 Les rapports incluent une empreinte liant cible, source et plan. Ne pas réutiliser
 les rapports de recette locale comme autorisation d'application sur testing.

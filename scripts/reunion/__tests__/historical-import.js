@@ -101,8 +101,8 @@ test('historical owner matching requires one exact legal name and corroborated p
   t.is(resolve({legacy: {declarant: {raisonSociale: 'Structure proche'}}}).owner, null)
   t.is(resolve({exploitations: [{...exploitations[0], deletedAt: new Date('2026-01-01')}]}).owner, null)
 })
-test('historical import cannot include unaccepted DN dossiers', async t => {
-  await t.throwsAsync(importHistory({sourcePolicy: 'all'}), {message: /Seuls les dossiers DN acceptés/})
+test('historical import refuses an unrestricted policy', async t => {
+  await t.throwsAsync(importHistory({sourcePolicy: 'all'}), {message: /Politique de reprise DN inconnue/})
 })
 test('historical asset preflight checks original and partition bytes before any application', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'reunion-assets-test-'))
