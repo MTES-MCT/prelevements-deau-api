@@ -74,7 +74,12 @@ sont préservés. Un changement de vérification recalcule la sélection.
 ### Récupérer les valeurs sans conflit
 
 `recover-native-overlaps.js` reprend une liste explicite de séries Réunion DN
-acceptées, rejetées pour `OVERLAPPING_SERIES`. Un snapshot privé est produit avec
+écartées pour `OVERLAPPING_SERIES`. Vérifier notamment les fichiers d’un
+même dossier qui se recouvrent seulement à la limite du mois ou du semestre.
+Contrôler le point et la période de chaque pièce avant sélection. Pour les
+dossiers en instruction ou en construction, le statut importé doit encore
+correspondre à DN. Aucune décision de vérification ne change. Les refus,
+retraits et classements sans suite restent exclus. Un snapshot privé est produit avec
 `captureNativeOverlapSnapshot`, puis comparé à l'état courant en simulation.
 Chaque valeur est comparée aux publications existantes et à toute la cohorte :
 seuls les intervalles entièrement disjoints sont publiés. Les doublons strictement

@@ -1,5 +1,5 @@
 import test from 'ava'
-import {partitionNativeOverlapValues} from '../recover-native-overlaps.js'
+import {isRecoverableDnSource, partitionNativeOverlapValues} from '../recover-native-overlaps.js'
 import {nativeRecoveryId, retainNativeRecovery} from '../../../lib/declaration-importer/native-overlap-recovery.js'
 
 const chunk = {id: 'parent', pointPrelevementId: 'point', preleveurUserId: 'owner', metadata: {valueType: 'cumulative'}}
@@ -63,4 +63,21 @@ test('reprise : enfant conservé uniquement tant que sa révision parente reste 
   t.false(retainNativeRecovery({...recovery, metadata: {...recovery.metadata, superseded: true}}, options))
   t.is(nativeRecoveryId('recovery', 'source'), nativeRecoveryId('recovery', 'source'))
   t.not(nativeRecoveryId('recovery', 'source'), nativeRecoveryId('recovery', 'other'))
+})
+
+test('reprise des mesures disjointes pour les états DN importés, sans changement de décision', t => {
+  const declaration = {importSourceId: 'reunion:DN:80149:1234', verificationStatus: 'NON_VERIFIE', verificationRevision: 1}
+  const source = {provenance: 'DN', externalId: '80149:1234', historicalAccepted: false, sourceStatus: 'en_instruction'}
+  const eligible = (metadata, changes) => isRecoverableDnSource({metadata: {...source, ...metadata}}, {...declaration, ...changes})
+  t.true(eligible())
+  t.true(eligible({sourceStatus: 'en_construction'}, {verificationStatus: 'A_CLARIFIER'}))
+  t.true(eligible({sourceStatus: 'accepte', historicalAccepted: true}, {verificationStatus: 'VERIFIE'}))
+  t.false(eligible({sourceStatus: 'en_construction'}))
+  t.false(eligible({sourceStatus: 'refuse'}))
+  t.false(eligible({sourceStatus: 'sans_suite'}))
+  t.false(eligible({sourceDeletion: {reason: 'user_request'}}))
+  t.false(eligible({provenance: 'PE'}))
+  t.false(eligible({externalId: '80149:5678'}))
+  t.false(eligible({}, {verificationRevision: 0}))
+  t.false(eligible({}, {withdrawnAt: new Date()}))
 })
