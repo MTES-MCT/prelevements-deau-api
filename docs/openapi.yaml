@@ -95,6 +95,10 @@ paths:
                   properties:
                     kind: {type: string, const: agence-eau}
                     year: {type: integer, minimum: 1001, example: 2026}
+                    onlyWithAgencyPointId:
+                      type: boolean
+                      default: false
+                      description: Limiter le classeur aux points disposant d’un identifiant Agence de l’eau.
                     zoneIds: {type: array, items: {type: string, format: uuid}}
                 - type: object
                   required: [startDate, endDate]

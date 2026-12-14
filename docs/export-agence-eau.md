@@ -8,6 +8,10 @@ En télérelève, l’index de début est le premier relevé du jour d’ouvertu
 
 Pour le Dropt en 2026, si aucun index du 1er novembre n’est disponible, l’export peut utiliser le relevé du 31 octobre 2025 prérempli par l’OUGC dans PE. Le compteur, l’exploitation et la provenance du relevé doivent être confirmés. La date réelle figure dans **Date du relevé de début**. Ce relevé peut servir au calcul du volume lorsque les autres contrôles sont satisfaits.
 
+Par défaut, le classeur inclut aussi les points sans identifiant Agence. La case **Uniquement les points disposant d’un identifiant Agence de l’eau** filtre sur l’identifiant du point. Si un compteur dessert aussi un point exclu, ses index physiques et le motif d’un changement restent masqués. Seules les parts publiées des points retenus peuvent figurer dans le volume. Les pourcentages restent inchangés.
+
+Dans **Compteurs**, chaque index a sa propre source. **Changement de compteur** reprend le motif renseigné par le préleveur. **Remarque** signale les anomalies qui expliquent un volume absent. Dans **Points de prélèvement**, X et Y sont exprimés en mètres en Lambert-93 en métropole et en degrés en WGS84 en outre-mer, dans l’ordre longitude puis latitude. Le système est indiqué sur chaque ligne.
+
 ## Référentiel annuel de l’Agence Adour-Garonne
 
 Les identifiants de redevable, de dossier et de comptage sont distincts. Un redevable peut avoir plusieurs dossiers pour un même compteur. L’import rapproche les onglets **Liste compteurs OUGC** et **Points de prélèvements** du référentiel transmis par l’Agence. Il conserve les identifiants de correspondance, dont le SIRET lorsque le référentiel le fournit, le type de compteur, le forfait et l’indication de partage. Un SIRET permet de retrouver un redevable seulement si le compteur et le point le confirment sans ambiguïté. Les noms, adresses, index et volumes du fichier de référence ne sont pas importés. Les parts datées et les mesures proviennent de Partageons l’eau.
