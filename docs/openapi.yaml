@@ -6029,7 +6029,7 @@ components:
         canVerify: {type: boolean}
         verificationEvents:
           type: array
-          description: Historique interne réservé aux agents autorisés couvrant la déclaration entière.
+          description: Historique interne réservé aux agents autorisés couvrant la déclaration entière. Les décisions antérieures de DN sont lues dans les traitements archivés et ne portent pas de révision PE.
           items:
             type: object
             properties:
