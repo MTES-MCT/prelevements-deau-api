@@ -312,7 +312,7 @@ La vérification locale, le déploiement et le décommissionnement restent trois
 
 ### Formats des futurs dépôts
 
-La décision de reprise est de proposer les **deux formats Réunion aux 244
+La décision de reprise est de proposer les **deux formats Réunion à tous les
 préleveurs** du référentiel validé, même si leurs dossiers historiques ne sont
 pas acceptés. L'archivage d'un dossier ne supprime pas l'accès aux futurs dépôts.
 
@@ -325,10 +325,11 @@ node scripts/reunion/enable-local-formats.js --archive "$reunion_archive" \
   --report "$reunion_archive/formats-simulation.json"
 ```
 
-Le script vérifie les
-244 identités exactes du manifeste. Reprendre avec `--apply` et un rapport neuf,
-puis rejouer : 488 liens actifs sont attendus, sans doublon ni modification
-des autres formats ou droits, et le rejeu doit annoncer zéro changement.
+Le script vérifie les identités du manifeste. Reprendre avec `--apply` et
+un rapport neuf. Le rejeu doit annoncer zéro changement et deux liens actifs
+par préleveur, sans doublon ni modification des autres formats ou droits.
+Le manifeste initial comportait 244 préleveurs et 488 liens. La reprise
+de décembre porte ces nombres à 245 et 490.
 La cible locale reste celle utilisée par défaut. Une reprise sur testing utilise
 les gardes décrits ci-dessous ; production reste refusée.
 
@@ -360,6 +361,11 @@ séparément `testing-declarations`, dans la région fr-par avec versioning acti
    `access-apply` : sauvegarde de la même cible, empreinte vérifiée et restauration
    réconciliée. L'état courant et les sources doivent encore correspondre à la
    simulation ; sinon, refaire une simulation avant toute écriture.
+   La dernière partie d’un dossier peut prendre plusieurs minutes pour
+   réconcilier les mesures et publier les totaux. La commande lui accorde
+   quinze minutes. En cas d’interruption, refaire la simulation sur la même
+   préparation. Le rejeu vérifie les empreintes des parties déjà reçues et
+   reprend au premier élément manquant sans effacer les décisions.
 5. Vérifier chaque préparation avec `verify-history.js` et les mêmes options de
    cible. Refaire une simulation puis une application de rejeu : aucun nouveau
    dossier ni aucune mise à jour ne sont attendus.
