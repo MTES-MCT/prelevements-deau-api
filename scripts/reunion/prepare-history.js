@@ -7,7 +7,7 @@ import {parseArgs} from 'node:util'
 import {readFile, mkdir, writeFile, link} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import {BSON} from 'mongodb'
-import {extractManualHistory, historicalType} from './lib/manual-history.js'
+import {extractManualHistory, historicalType, withdrawalDeclaration} from './lib/manual-history.js'
 import {HISTORICAL_TRANSFORMER_VERSION} from './lib/history-contract.js'
 import {archiveDisposition, deletionInventory} from '../../lib/declaration-importer/dn-status.js'
 import {resolveHistoricalDeclarant} from './lib/historical-declarants.js'
@@ -183,14 +183,16 @@ export async function prepareHistory({archive, parserModule, output, resumeFrom,
       declarantProposal = undefined
     }
     const declarantSourceId = owner ? `reunion:DEP-974:declarant:${owner.id_preleveur}` : null
-    if (!archiveOnly && !prepared.parsedFiles.some(part => part.valueCount)) {
+    const {declaredWithdrawal, conflict} = withdrawalDeclaration(raw)
+    if (declaredWithdrawal === false) prepared.issues = prepared.issues.filter(issue => issue.code !== 'NO_USABLE_MEASURE')
+    if (!archiveOnly && declaredWithdrawal !== false && !prepared.parsedFiles.some(part => part.valueCount)) {
       if (!prepared.issues.some(item => item.code === 'NO_USABLE_MEASURE')) prepared.issues.push({code: 'NO_USABLE_MEASURE', severity: 'warning', message: 'Aucune mesure exploitable'})
     }
     const payload = jsonSafe({transformerVersion: HISTORICAL_TRANSFORMER_VERSION, type: prepared.type, dossierNumber: number, demarcheNumber: 80149, declarantSourceId, declarantResolution, declarantProposal,
       declarantName: legacy.declarant?.raisonSociale ?? '', sourceStatus, createdAt: raw?.dateDepot ?? legacy.dateDepot,
       dateDepot: raw?.dateDepot ?? legacy.dateDepot, dateTraitement: raw?.dateTraitement ?? legacy.dateTraitement,
       comment: legacy.commentaires, aotDecreeNumber: legacy.numeroArreteAot, waterWithdrawalType: legacy.typePrelevement,
-      legacy, rawDossier: raw, parsedFiles: prepared.parsedFiles, parsingErrors: prepared.issues})
+      declaredWithdrawal, withdrawalConflict: conflict, legacy, rawDossier: raw, parsedFiles: prepared.parsedFiles, parsingErrors: prepared.issues})
     let record = {provider: 'DN', externalId: `80149:${number}`, sourceStatus,
       sourceUpdatedAt: raw?.dateDerniereModification ?? null, sourceHash: digest(JSON.stringify({payload, files: prepared.files})),
       payload, files: prepared.files, issues: prepared.issues}

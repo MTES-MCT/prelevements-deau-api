@@ -45,6 +45,8 @@ test('no-withdrawal reporting includes nested points without treating missing an
   t.is(withdrawalDeclaration(input([point(1, 'false'), point(2, undefined)])).declaredWithdrawal, null)
   t.is(withdrawalDeclaration(input([point(1, 'false'), point(2, 'true')])).declaredWithdrawal, true)
   t.is(withdrawalDeclaration({champs: [champ(3645094, 'Pas de prélèvement')]}).declaredWithdrawal, null)
+  t.is(withdrawalDeclaration({champs: [champ(4153004, 'false')]}).declaredWithdrawal, false)
+  t.is(withdrawalDeclaration({champs: [champ(4153004, '', {checked: true})]}).declaredWithdrawal, true)
   const contradiction = input([point(1, 'true')]); contradiction.champs.push(champ(4152855, 'false'))
   t.true(withdrawalDeclaration(contradiction).conflict)
   t.is(withdrawalDeclaration(contradiction).declaredWithdrawal, null)

@@ -11,7 +11,7 @@ const checked = item => typeof item?.checked === 'boolean' ? item.checked : ({tr
 // evidence for a human review, never a reason to silently discard measurements.
 export function withdrawalDeclaration(rawDossier) {
   const champs = rawDossier?.champs
-  const global = [4152855, 4324950].map(id => ({field: id, checked: checked(field(champs, id))})).filter(item => item.checked !== undefined)
+  const global = [4152855, 4324950, 4153004].map(id => ({field: id, checked: checked(field(champs, id))})).filter(item => item.checked !== undefined)
   const rows = field(champs, 3642783)?.rows ?? []
   const points = rows.map(row => ({rowId: row.id, point: value(field(row.champs, 4017191)), field: 4465807, checked: checked(field(row.champs, 4465807))}))
   const evidence = [...global, ...points]
