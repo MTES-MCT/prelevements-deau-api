@@ -187,6 +187,8 @@ model ChunkValueSummary {
   formatVersion Int @default(1)
   valueCount BigInt @default(0)
   groups Json @default("[]")
+  daily Json?
+  dailyChecked Boolean @default(false)
   updatedAt DateTime @default(now()) @updatedAt
 }
 
