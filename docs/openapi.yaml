@@ -1512,7 +1512,7 @@ paths:
       tags: [Declarations]
       operationId: updateQuickDeclaration
       summary: Confirmer la correction d’une saisie en ligne
-      description: Applique ensemble les ajouts, les modifications et les retraits dans le même dossier. Une liste vide retire toutes les mesures et rend ensuite le dossier consultable en lecture seule. Un aperçu périmé ou un dossier déjà vide renvoie 409. Lors d’une prise de place, la révision identifie l’administrateur qui a agi et le déclarant sélectionné.
+      description: Applique ensemble les ajouts, les modifications et les retraits dans le même dossier. Une liste vide renvoie 400. La suppression complète nécessite une confirmation distincte. Un aperçu périmé ou un dossier déjà vide renvoie 409. Lors d’une prise de place, la révision identifie l’administrateur qui a agi et le déclarant sélectionné.
       requestBody:
         required: true
         content:
@@ -6829,8 +6829,8 @@ components:
         La date du relevé ou les deux bornes incluses de la période sont communes à toutes les lignes.
         Les anciennes requêtes avec des dates identiques sur toutes les lignes sont acceptées.
         Si la déclaration historique a plusieurs dates ou périodes, fournir explicitement les champs
-        communs à la racine pour toute correction qui conserve une ligne. Le retrait intégral
-        ne requiert aucune date.
+        communs à la racine. Pour retirer toutes les mesures, utiliser l’aperçu de suppression
+        puis confirmer avec DELETE sur la déclaration.
       type: object
       required: [measurementType, revision, entries]
       properties:
@@ -6852,6 +6852,7 @@ components:
         periodEndDate: {type: string, format: date}
         entries:
           type: array
+          minItems: 1
           maxItems: 500
           description: >-
             Chaque ligne conservée porte son id et garde le point, le comptage et l’usage du dossier.
