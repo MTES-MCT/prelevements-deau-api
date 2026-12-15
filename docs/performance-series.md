@@ -2,8 +2,7 @@
 
 La vue graphique garde toute la période historique. Les synthèses journalières
 décrites dans [la documentation PostgreSQL](database-observability.md) accélèrent
-la lecture par point et la somme des débits des points d’un préleveur ou d’un
-collecteur. Les droits et l’état de publication sont contrôlés à chaque lecture.
+la lecture par point et le calcul des débits de plusieurs points. Les droits et l’état de publication sont contrôlés à chaque lecture.
 
 ## Contrat compact
 
@@ -44,7 +43,12 @@ de l'intersection entre période source, période sélectionnée et maille. Le
 dénominateur reste la durée source complète. Le calendrier Paris des publications
 METER, les dates historiques ordinaires, les droits des bénéficiaires et
 l'exclusion des sources incomplètes ou des chunks rejetés restent inchangés.
-Les débits, moyennes et dédoublonnages d'index conservent le chemin quotidien.
+Les synthèses journalières conservent la somme, le nombre de mesures et les
+extrêmes de chaque lot. Pour les débits, le calcul regroupe les lots d’une même
+série avant d’additionner les résultats des séries par jour, puis d’appliquer
+[l’opérateur de la période](aggregation-series.md). La courbe peut ainsi être
+calculée à partir des synthèses seules, y compris pour plusieurs points.
+Les index conservent leurs règles de dédoublonnage.
 
 Les phases `aggregation_resolve`, `aggregation_scope`,
 `aggregation_series_scope`, `aggregation_values`, `aggregation_exact_exists`

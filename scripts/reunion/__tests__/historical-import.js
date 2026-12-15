@@ -5,6 +5,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {collectDossierFiles, fetchHistoricalDossiers, DN_ENDPOINT} from '../lib/dn-client.js'
 import {extractManualHistory, localDate} from '../lib/manual-history.js'
+import {sharedMonitoringLabels} from '../lib/shared-monitoring.js'
 import {sanitizeArchive} from '../capture-legacy.js'
 import {reusePreparedDossier} from '../prepare-history.js'
 import {resolveHistoricalDeclarant} from '../lib/historical-declarants.js'
@@ -13,6 +14,16 @@ import {applyReviewedIdentity} from '../reconcile-history.js'
 import {localFormatScope} from '../enable-local-formats.js'
 import {manifestLines} from '../lib/core.js'
 
+test('suivi commun DN limité à la pièce et au point principal du classeur, sans doublon', t => {
+  const row = {fichier: {storageKey: 'pièce.xlsx'}, pointsPrelevements: [1, 2, 3, 3]}
+  const series = {pointPrelevement: 'reunion:DEP-974:point:1', metadata: {associatedPoints: ['2 | Deuxième (commune)']}}
+  const options = {series, legacy: {donneesPrelevements: [row]}, storageKey: row.fichier.storageKey.normalize('NFD'),
+    pointNames: new Map([['2', 'Deuxième'], ['3', 'Troisième']])}
+  t.deepEqual(sharedMonitoringLabels(options), ['2 | Deuxième (commune)', '3 | Troisième'])
+  t.deepEqual(sharedMonitoringLabels({...options, storageKey: 'autre.xlsx'}), series.metadata.associatedPoints)
+  t.deepEqual(sharedMonitoringLabels({...options, legacy: {donneesPrelevements: [row, row]}}), series.metadata.associatedPoints)
+  t.deepEqual(sharedMonitoringLabels({...options, series: {...series, pointPrelevement: 'reunion:DEP-974:point:4'}}), series.metadata.associatedPoints)
+})
 const champ = (id, stringValue) => ({champDescriptorId: Buffer.from(`Champ-${id}`).toString('base64'), stringValue})
 test('manual historical values use exact DN strings and Réunion dates', t => {
   const result = extractManualHistory({dossier: {ds: {dossierNumber: 1}, pointPrelevement: 412, relevesIndex: [{date: '2024-01-01', valeur: 1}]},

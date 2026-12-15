@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {historicalDiagnostics} from './lib/historical-diagnostics.js'
+import {sharedMonitoringLabels} from './lib/shared-monitoring.js'
 import process from 'node:process'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -82,7 +83,7 @@ export async function reusePreparedDossier({resumeFrom, number, legacy, raw, sou
     reviewedIdentity: record.payload.declarantResolution?.method === 'REVIEWED_SOURCE_EVIDENCE' ? record.payload.declarantResolution : null,
     record, recordBytes: bytes}
 }
-async function prepareDossier({number, legacy, raw, sourceFiles, objectByKey, legacySeries, root, destination, parseReunionFile, getReunionDiagnostics}) {
+async function prepareDossier({number, legacy, raw, sourceFiles, objectByKey, legacySeries, root, destination, parseReunionFile, getReunionDiagnostics, pointNames}) {
   const type = historicalType(legacy, raw)
   const parsedFiles = [], parsedLedger = [], issues = [], files = [], fileLedger = []
   for (const [key, attachment] of sourceFiles) {
@@ -105,6 +106,11 @@ async function prepareDossier({number, legacy, raw, sourceFiles, objectByKey, le
     files.push(file)
     const result = isSheet ? parseReunionFile({buffer: bytes, filename, fileId: sourceFileId, typeCode: type, historical: true})
       : {series: [], errors: [{code: 'ATTACHMENT_ONLY', severity: 'warning', filename, fileId: sourceFileId, message: 'Pièce conservée sans lecture automatique'}]}
+    for (const series of result.series) {
+      if (series.metadata.parser !== 'reunion_multi_param') continue
+      const labels = sharedMonitoringLabels({series, legacy, storageKey: attachment.storageKey, pointNames})
+      if (labels.length) series.metadata.associatedPoints = labels
+    }
     if (isSheet) file.validationReport = historicalDiagnostics(getReunionDiagnostics(result))
     const part = await savePart(destination, number, result)
     parsedFiles.push(part.descriptor); parsedLedger.push(part.ledger)
@@ -143,6 +149,7 @@ export async function prepareHistory({archive, parserModule, output, resumeFrom,
   const [dossiers, attachments, preleveurs, legacySeries, points, exploitations] = await Promise.all(['dossiers', 'dossier_attachments', 'preleveurs', 'series', 'points_prelevement', 'exploitations']
     .map(name => collection(root, manifest, name)))
   const byNumber = new Map(dossiers.map(item => [item.ds.dossierNumber, item])), dnByNumber = new Map(dn.dossiers.map(item => [item.number, item]))
+  const pointNames = new Map(points.map(point => [String(point.id_point), point.nom]))
   const objectByKey = new Map([...manifest.objects, ...dn.attachments].filter(item => !item.missing && item.available !== false)
     .map(item => [item.key.normalize('NFC'), item]))
   const numbers = [...new Set([...byNumber.keys(), ...dnByNumber.keys()])].sort((a, b) => a - b)
@@ -169,7 +176,7 @@ export async function prepareHistory({archive, parserModule, output, resumeFrom,
     for (const item of dn.attachments.filter(item => item.key.startsWith(`demarche-80149/dossiers/${number}/attachments/`))) {
       if (!sourceFiles.has(item.key.normalize('NFC'))) sourceFiles.set(item.key.normalize('NFC'), {storageKey: path.basename(item.key), ds: {dossierNumber: number}})
     }
-    const context = {number, legacy, raw, sourceFiles, objectByKey, legacySeries, root, destination, parseReunionFile, getReunionDiagnostics}
+    const context = {number, legacy, raw, sourceFiles, objectByKey, legacySeries, root, destination, parseReunionFile, getReunionDiagnostics, pointNames}
     const cached = archiveOnly ? null : await reusePreparedDossier({...context, resumeFrom})
     const prepared = archiveOnly ? {type: historicalType(legacy, raw), parsedFiles: [], parsedLedger: [], issues: [],
       files: [], fileLedger: [], manualCounts: {indices: 0, volumes: 0}} : cached && number !== reparseDossier ? cached : await prepareDossier(context)
