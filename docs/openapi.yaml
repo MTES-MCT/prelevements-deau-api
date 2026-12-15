@@ -3501,7 +3501,11 @@ paths:
         - $ref: '#/components/parameters/ExploitationFilter'
         - in: query
           name: view
-          description: Vue graphique allégée, sans liste des points ni périodes exactes détaillées. Aucun effet sur les valeurs, options d'agrégation ou droits d'accès.
+          description: >-
+            Vue graphique allégée, sans liste des points ni détail des périodes METER.
+            Pour la somme des volumes sur la fiche d’un préleveur ou collecteur, les cumuls
+            importés qui chevauchent plusieurs périodes sont répartis au prorata des jours
+            couverts en heure locale. Cette répartition ne modifie ni les données ni les droits d’accès.
           schema: {type: string, enum: [chart]}
         - in: query
           name: metricTypeCode
@@ -7143,7 +7147,7 @@ components:
           description: Vaut true pour une valeur cumulative répartie sur sa période source.
         method:
           type: string
-          const: uniform-over-period
+          enum: [uniform-over-period, preserve-native-periods]
         purpose:
           type: string
           const: display
@@ -7162,8 +7166,8 @@ components:
         readingSeries: {type: boolean}
         meterId: {type: string, format: uuid}
         scope: {type: string, const: PHYSICAL_METER}
-        timezone: {type: string, const: Europe/Paris}
-        precision: {type: integer, const: 4}
+        timezone: {type: string, enum: [Europe/Paris, Indian/Reunion]}
+        precision: {type: integer, enum: [4, 15]}
         warning: {type: string}
         valuesCount:
           type: integer
