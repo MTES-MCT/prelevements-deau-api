@@ -36,6 +36,8 @@ Les volumes cumulatifs supportent la somme. Les débits et mesures instantanées
 
 Pour les débits, le calcul reprend la règle de La Réunion.
 
+Pour les fichiers multiparamètres de La Réunion, seuls les débits compris entre 0 et 15 000 L/s ou entre 0 et 60 000 m³/h, bornes incluses, participent aux calculs. Ces limites s’appliquent à chaque relevé avant agrégation. Le détail des fichiers historiques conserve les valeurs hors limites. Si tous les relevés d’une journée sont hors limites, la série ne contribue pas au calcul ce jour-là.
+
 1. Pour chaque série de chaque point, appliquer l’opérateur choisi aux mesures du jour. Des lots successifs d’une même série sont regroupés. Deux suivis distincts au même point, par exemple à des profondeurs différentes, conservent chacun leur résultat.
 2. Additionner les résultats des séries disponibles ce jour-là. Une mesure de 0 participe au calcul. L’absence de mesure n’ajoute aucune valeur.
 3. À la semaine, au mois, au trimestre ou à l’année, appliquer le même opérateur aux résultats journaliers. Pour une moyenne, chaque jour renseigné compte une fois, quel que soit le nombre de mesures de la journée.
