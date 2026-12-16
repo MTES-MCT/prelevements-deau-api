@@ -112,6 +112,7 @@
     ]
   },
   "overrides": {
+    "semver@7.8.5": "7.8.6",
     "@mapbox/node-pre-gyp@2.0.3": {
       "tar": "8.1.0"
     },
@@ -121,6 +122,7 @@
     "archiver-utils": {
       "glob": "14.0.7"
     },
+    "css-what": "8.1.0",
     "exceljs": {
       "unzipper": "0.12.5"
     },

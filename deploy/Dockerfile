@@ -8,7 +8,7 @@ RUN --mount=from=node-archive,target=/dist \
     && tar -xzf /dist/node.tar.gz --strip-components=1 -C /usr/local \
     && test "$(node --version)" = "v$NODE_VERSION"
 # Keep patched zlib and OpenSSL packages when the base image or build cache predates them.
-RUN apk upgrade --no-cache && apk add --no-cache 'zlib>=1.4-r0' 'openssl>=3.5.9-r1'
+RUN apk upgrade --no-cache && apk add --no-cache 'zlib>=1.4-r0' 'openssl>=3.5.10-r0'
 WORKDIR /app
 COPY package.json ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')" --ignore-scripts --no-audit --no-fund
