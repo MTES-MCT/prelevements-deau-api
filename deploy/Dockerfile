@@ -47,6 +47,7 @@ COPY scripts ./scripts
 COPY data ./data
 
 ARG ENV_NAME=testing
+ENV PE_DEPLOY_ENV=${ENV_NAME}
 
 COPY deploy/certs/${ENV_NAME} ./deploy/certs/${ENV_NAME}
 COPY deploy/certs/${ENV_NAME}/redis-ca.pem /usr/local/share/ca-certificates/scw-redis-ca.crt
