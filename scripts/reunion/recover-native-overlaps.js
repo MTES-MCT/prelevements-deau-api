@@ -4,6 +4,7 @@ import path from 'node:path'
 import {readFile} from 'node:fs/promises'
 import {parseArgs} from 'node:util'
 import {Prisma} from '@prisma/client'
+import {dnDecision} from '../../lib/declaration-importer/dn-status.js'
 import {nativeDimension, periodsOverlap} from '../../lib/declaration-importer/native-conflicts.js'
 import {nativeRecoveryId, NATIVE_OVERLAP_RECOVERY_VERSION} from '../../lib/declaration-importer/native-overlap-recovery.js'
 import {normalizeMetricTypeCode, getCompatibleMetricTypeCodes} from '../../lib/constants/metric-type-codes.js'
@@ -58,6 +59,21 @@ export async function captureNativeOverlapSnapshot(client, {chunkIds}) {
   return clean({version: VERSION, chunkIds: [...chunkIds].sort(), sources, declarations, chunks, points, exploitations, actors, values})
 }
 
+// A recovery only exposes disjoint readings. It never gives an imported
+// declaration a different verification status or releases an archived dossier.
+export function isRecoverableDnSource(source, declaration) {
+  const metadata = source?.metadata
+  if (metadata?.provenance !== 'DN' || !declaration || declaration.withdrawnAt) return false
+  // Older accepted batches predate the sourceStatus / verification fields.
+  if (!metadata.sourceStatus) return metadata.historicalAccepted === true && !metadata.sourceDeletion
+  const decision = dnDecision(metadata, metadata.sourceDeletion)
+  if (!decision) return false
+  if (decision.status === 'VERIFIE') return metadata.historicalAccepted === true
+  return metadata.historicalAccepted === false && /^80149:\d+$/.test(metadata.externalId)
+    && declaration.importSourceId === `reunion:DN:${metadata.externalId}`
+    && declaration.verificationRevision > 0 && declaration.verificationStatus === decision.status
+}
+
 export function assertNativeOverlapSnapshot(snapshot) {
   validateIds(snapshot.chunkIds)
   if (snapshot.version !== VERSION || !Array.isArray(snapshot.values)) throw new Error('Version de sauvegarde invalide')
@@ -71,7 +87,7 @@ export function assertNativeOverlapSnapshot(snapshot) {
       || chunk.autoCalculateVolumes !== false || !chunk.contentHash || !chunk.seriesKey
       || chunk.instructedAt || chunk.instructedByInstructorUserId || chunk.instructionComment
       || !chunk.parsingInfo?.issues?.some(issue => issue.code === 'OVERLAPPING_SERIES')
-      || source?.type !== 'DECLARATION' || source.status !== 'COMPLETED' || source.metadata?.provenance !== 'DN' || source.metadata?.historicalAccepted !== true
+      || source?.type !== 'DECLARATION' || source.status !== 'COMPLETED' || !isRecoverableDnSource(source, declaration)
       || !declaration?.importSourceId?.startsWith('reunion:') || declaration.declarantUserId !== chunk.preleveurUserId
       || !point || point.deletedAt || point.sourceId !== chunk.metadata.sourcePointReference
       || !/^reunion:DEP-974:point:\d+$/.test(point.sourceId) || point.identifiers?.REUNION !== point.sourceId.split(':').at(-1)

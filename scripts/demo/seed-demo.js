@@ -4,7 +4,7 @@ import process from 'node:process'
 
 import {
   READ_ONLY_ZONE_PERMISSIONS,
-  ZONE_PERMISSION_CODES
+  LEGACY_ZONE_ADMIN_PERMISSIONS
 } from '../../lib/constants/zone-permissions.js'
 import {buildGrivaiseDataset, validateGrivaiseDataset} from './lib/grivaise-dataset.js'
 import {SEED_USAGE, parseArguments} from './lib/seed-cli.js'
@@ -133,7 +133,7 @@ async function runConnectedSeed(context, operation) {
         database: snapshotDatabase,
         dataset,
         accounts: inputs.accounts,
-        zonePermissionCodes: ZONE_PERMISSION_CODES,
+        zonePermissionCodes: LEGACY_ZONE_ADMIN_PERMISSIONS,
         readOnlyZonePermissions: READ_ONLY_ZONE_PERMISSIONS
       })
     })

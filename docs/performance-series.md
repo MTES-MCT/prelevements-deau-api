@@ -1,8 +1,8 @@
 # Performance du graphe des prélèvements
 
-La vue graphique garde toute la période historique et les règles de calcul des
-volumes, débits et index. Aucun cache de résultat ou précalcul persistant n'est
-nécessaire à cette optimisation.
+La vue graphique garde toute la période historique. Les synthèses journalières
+décrites dans [la documentation PostgreSQL](database-observability.md) accélèrent
+la lecture par point et le calcul des débits de plusieurs points. Les droits et l’état de publication sont contrôlés à chaque lecture.
 
 ## Contrat compact
 
@@ -11,6 +11,15 @@ graphe, notamment `exactVolumesEstimated`. La réponse ne contient ni
 `metadata.points` ni `exactPeriods`. La présence de périodes exactes est vérifiée
 sans charger leurs détails. Les index physiques gardent leur pagination,
 leurs avertissements et leurs permissions administrateur.
+
+Pour la somme des volumes sur la fiche d’un déclarant, un cumul importé
+qui chevauche plusieurs semaines est réparti selon le nombre de jours
+couverts dans chacune. La fin de la période est exclusive, en heure de
+La Réunion. Pour 310 m³ du 31 décembre 2023 au 31 janvier 2024 exclu,
+le graphique compte 10 m³ le 31 décembre et 300 m³ en janvier.
+Le total lors d’un zoom suit la même règle et conserve au dénominateur
+les 31 jours d’origine. Ce calcul concerne uniquement l’affichage.
+Les mesures et les exports conservent leurs dates et valeurs exactes.
 
 `GET /aggregated-series/options?view=chart` conserve tous les paramètres
 disponibles et omet `points`. Les options d'index par exploitation et de lecture
@@ -34,7 +43,12 @@ de l'intersection entre période source, période sélectionnée et maille. Le
 dénominateur reste la durée source complète. Le calendrier Paris des publications
 METER, les dates historiques ordinaires, les droits des bénéficiaires et
 l'exclusion des sources incomplètes ou des chunks rejetés restent inchangés.
-Les débits, moyennes et dédoublonnages d'index conservent le chemin quotidien.
+Les synthèses journalières conservent la somme, le nombre de mesures et les
+extrêmes de chaque lot. Pour les débits, le calcul regroupe les lots d’une même
+série avant d’additionner les résultats des séries par jour, puis d’appliquer
+[l’opérateur de la période](aggregation-series.md). La courbe peut ainsi être
+calculée à partir des synthèses seules, y compris pour plusieurs points.
+Les index conservent leurs règles de dédoublonnage.
 
 Les phases `aggregation_resolve`, `aggregation_scope`,
 `aggregation_series_scope`, `aggregation_values`, `aggregation_exact_exists`

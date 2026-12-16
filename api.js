@@ -65,6 +65,7 @@ app.use(auditMiddleware)
 app.use(searchCacheInvalidationMiddleware)
 
 // Setup JSON parsing
+app.use(['/service-accounts/territorial-imports/ingestions', '/api/service-accounts/territorial-imports/ingestions'], express.json({limit: '8mb'}))
 app.use(express.json({limit: JSON_BODY_LIMIT}))
 
 // Ensure body is always an object

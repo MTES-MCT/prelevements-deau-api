@@ -4,7 +4,7 @@ import {createHash, randomUUID} from 'node:crypto'
 import test from 'ava'
 
 import {prisma} from '../../../db/prisma.js'
-import {READ_ONLY_ZONE_PERMISSIONS, ZONE_PERMISSION_CODES} from '../../../lib/constants/zone-permissions.js'
+import {READ_ONLY_ZONE_PERMISSIONS, LEGACY_ZONE_ADMIN_PERMISSIONS} from '../../../lib/constants/zone-permissions.js'
 import {requireDisposableDatabase} from '../../../lib/util/test-helpers/disposable-database.js'
 import {syncAccess, verifyAccess} from '../lib/access-apply.js'
 
@@ -83,7 +83,7 @@ async function instructor(email = address(), {otherZone = false, alias = false} 
     instructor: {create: {sourceId: `reunion:DEP-974:agent:${randomUUID()}`, jobTitle: 'Ancienne fonction'}}})
   const assignment = await prisma.instructorZone.create({data: {
     instructorUserId: user.id, zoneId, isAdmin: true, startDate: new Date('2020-01-01'),
-    permissions: {create: ZONE_PERMISSION_CODES.map(permission => ({permission}))}
+    permissions: {create: LEGACY_ZONE_ADMIN_PERMISSIONS.map(permission => ({permission}))}
   }})
   if (otherZone) {
     const other = await createZone(randomUUID())
@@ -116,7 +116,7 @@ async function retirement(user, reason = 'ABSENT_FROM_REGISTER', extra = {}) {
 
 integration('simulation SQL sans effet puis création de droits avec vérification et rejeu immuable', async t => {
   const reader = entry()
-  const writer = entry({permissions: [...ZONE_PERMISSION_CODES]})
+  const writer = entry({permissions: [...LEGACY_ZONE_ADMIN_PERMISSIONS]})
   const input = source([reader, writer])
   const config = mappings(input, [], true)
   const dry = await syncAccess(prisma, input, {target: 'local', mappings: config})
@@ -252,7 +252,7 @@ integration('collision ADMIN bloque tout le lot y compris ses lignes valides', a
 
 integration('conservation explicite d’un ADMIN écrivain et refus pour un ADMIN lecteur', async t => {
   const admin = await createUser({email: address(), role: 'ADMIN', firstName: 'Administrateur existant'})
-  const input = source([entry({email: admin.email, permissions: [...ZONE_PERMISSION_CODES]})])
+  const input = source([entry({email: admin.email, permissions: [...LEGACY_ZONE_ADMIN_PERMISSIONS]})])
   const config = {...mappings(input), preserveGlobalAdmins: true}
   const applied = await apply(input, {mappings: config})
   t.false(applied.blocked)
@@ -292,7 +292,7 @@ integration('un ancien agent Réunion sans zone peut libérer son email en conse
 })
 
 integration('la conservation ADMIN ne masque pas un email source modifié manuellement', async t => {
-  const row = entry({permissions: [...ZONE_PERMISSION_CODES]})
+  const row = entry({permissions: [...LEGACY_ZONE_ADMIN_PERMISSIONS]})
   const input = source([row])
   await apply(input)
   const user = await prisma.user.findUniqueOrThrow({where: {email: row.email}})

@@ -1,0 +1,18 @@
+// Minimum annual crosswalk, scoped to the zone for which the Agency provided it.
+model AnnualAgencyReference {
+  zoneId        String  @db.Uuid
+  zone          Zone    @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  year          Int
+  debtorNumber  String
+  siret         String?
+  dossierNumber String
+  countingCode  String
+  pointCode     String
+  serialNumber  String
+  meterType     String
+  flatRate      Boolean
+  shared        Boolean?
+
+  @@index([year, serialNumber])
+  @@id([zoneId, year, debtorNumber, dossierNumber, countingCode, pointCode, serialNumber], map: "AnnualAgencyReference_pkey")
+}
