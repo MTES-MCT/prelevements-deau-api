@@ -396,7 +396,9 @@ paths:
       tags: [Auth]
       operationId: requestAuth
       summary: Demander un lien de connexion
-      description: Envoie un jeton de connexion à l'adresse email fournie.
+      description: >-
+        Envoie un lien de connexion si l’adresse est autorisée. La réponse est
+        identique pour une adresse inconnue. Le renvoi est facultatif.
       requestBody:
         required: true
         content:
@@ -407,7 +409,60 @@ paths:
               properties:
                 email: {type: string, format: email}
       responses:
-        '204': {description: Demande acceptée}
+        '200':
+          description: Demande prise en compte
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success: {type: boolean, const: true}
+                  message: {type: string}
+                  resend:
+                    type: object
+                    required: [id, waitSeconds, expiresInSeconds]
+                    properties:
+                      id: {type: string, format: uuid, description: Référence de renvoi sans droit de connexion}
+                      waitSeconds: {type: integer, const: 60}
+                      expiresInSeconds: {type: integer, minimum: 1}
+        default: {$ref: '#/components/responses/Error'}
+  /auth/resend:
+    post:
+      tags: [Auth]
+      operationId: resendAuth
+      summary: Renvoyer le lien de connexion
+      description: >-
+        Un seul renvoi par demande après 60 secondes, sans prolonger la validité du lien.
+        Le destinataire et le lien sont déterminés par le serveur. La réponse ne garantit
+        pas la remise du mail.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Demande prise en compte, y compris si le lien est déjà renvoyé ou expiré
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, message]
+                properties:
+                  success: {type: boolean, const: true}
+                  message: {type: string}
+        '429':
+          description: Délai de renvoi non écoulé ou trop de demandes
+          headers:
+            Retry-After:
+              schema: {type: integer, minimum: 1}
+        '503': {description: Renvoi temporairement indisponible}
         default: {$ref: '#/components/responses/Error'}
   /auth/config:
     get:
