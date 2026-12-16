@@ -2,7 +2,7 @@
 import '../lib/config/env.js'
 import {prisma} from '../db/prisma.js'
 import {randomUUID} from 'node:crypto'
-import {ZONE_PERMISSION_CODES} from '../lib/constants/zone-permissions.js'
+import {LEGACY_ZONE_ADMIN_PERMISSIONS} from '../lib/constants/zone-permissions.js'
 import {allowTemplateDeclarationTypeForDeclarant} from '../lib/models/declaration-type.js'
 import {getWaterUseByCode} from '../lib/services/sandre-water-uses.js'
 import {syncDeclarantZonesFromPoint} from '../lib/services/zone-permissions.js'
@@ -115,7 +115,7 @@ async function main() {
       isAdmin: true,
       permissions: {
         createMany: {
-          data: ZONE_PERMISSION_CODES.map(permission => ({permission}))
+          data: LEGACY_ZONE_ADMIN_PERMISSIONS.map(permission => ({permission}))
         }
       }
     },
@@ -125,7 +125,7 @@ async function main() {
       permissions: {
         deleteMany: {},
         createMany: {
-          data: ZONE_PERMISSION_CODES.map(permission => ({permission}))
+          data: LEGACY_ZONE_ADMIN_PERMISSIONS.map(permission => ({permission}))
         }
       }
     }

@@ -59,3 +59,53 @@ test('paramètres de reprise refusés avant tout accès SQL', async t => {
     await t.throwsAsync(backfillChunkValueSummaries(client, options), {message: 'Paramètres de reprise invalides.'})
   }
 })
+
+integration('reprise journalière ciblée : v1 natif et dense, lots manquants, sans rescanner les séries incompatibles', async t => {
+  const client = new pg.Client({connectionString: process.env.DATABASE_URL})
+  await client.connect()
+  const source = await prisma.source.create({data: {type: 'API', status: 'COMPLETED'}})
+  try {
+    const usage = await prisma.sandreWaterUse.findUniqueOrThrow({where: {code: '0'}})
+    const ids = Array.from({length: 7}, () => randomUUID())
+    const [native, dense, sparse, mixed, missing, dirty, meter] = ids
+    const instant = new Date('2026-01-01T22:00Z')
+    await prisma.chunk.createMany({data: ids.map(id => ({
+      id, sourceId: source.id, usageId: usage.id, minDate: instant, maxDate: instant,
+      metadata: id === native ? {nativeTemporal: true} : {},
+      calculationStrategy: id === meter ? 'METER' : 'GENERIC'
+    }))})
+    await prisma.chunkValue.createMany({data: ids.flatMap(chunkId => {
+      const row = {chunkId, metadata: chunkId === native ? {nativeTemporal: true} : {}, metricTypeCode: chunkId === native ? 'température' : 'volume', frequency: '1 hour',
+        periodStart: instant, periodEnd: chunkId === native ? instant : new Date('2026-01-01T23:00Z'), value: 3}
+      return [dense, mixed].includes(chunkId)
+        ? [row, {...row, periodStart: row.periodEnd, periodEnd: new Date(chunkId === mixed ? '2026-01-02T01:00Z' : '2026-01-02T00:00Z')}]
+        : [row]
+    })})
+    // Recreate pre-migration state without altering any group facts.
+    const valid = [native, dense, sparse, mixed]
+    await client.query('SELECT refresh_chunk_value_summaries($1::uuid[])', [valid])
+    await client.query('UPDATE "ChunkValueSummary" SET daily = NULL, "dailyChecked" = false WHERE "chunkId" = ANY($1::uuid[])', [valid])
+    await prisma.chunkValueSummary.delete({where: {chunkId: missing}})
+    const states = () => prisma.chunkValueSummary.findMany({where: {chunkId: {in: ids}}, orderBy: {chunkId: 'asc'}})
+    const before = await states()
+    const dryRun = await backfillChunkValueSummaries(client, {dailyOnly: true})
+    t.true(dryRun.before.remaining >= 5)
+    t.deepEqual(await states(), before)
+    const report = await backfillChunkValueSummaries(client, {dailyOnly: true, apply: true, batchSize: 2})
+    t.true(report.complete)
+    const completed = await states()
+    const state = id => completed.find(row => row.chunkId === id)
+    t.is(state(native).daily.days[0].day, '2026-01-02')
+    t.is(state(dense).daily.days[0].total, 6)
+    t.true(state(missing).valid && state(dirty).valid)
+    t.is(state(mixed).daily, null)
+    t.true(state(mixed).dailyChecked)
+    for (const id of [sparse, meter]) t.deepEqual(state(id), before.find(row => row.chunkId === id))
+    const replay = await backfillChunkValueSummaries(client, {dailyOnly: true, apply: true})
+    t.is(replay.refreshed, 0)
+    t.deepEqual(await states(), completed)
+  } finally {
+    await prisma.source.delete({where: {id: source.id}})
+    await client.end()
+  }
+})

@@ -63,13 +63,23 @@ reçue. Les dates d'activité, totaux et caches sont rafraîchis au premier lot
 (retrait d'une publication précédente) puis au dernier (publication complète),
 sans rescanner l'historique à chaque fichier intermédiaire.
 La politique native existante `SKIP_NEW_CHUNK` écarte la série entière, même si
-le chevauchement est partiel ; toutes ses valeurs restent conservées. Cette
-reprise ne découpe pas une série et ne tranche pas entre valeurs contradictoires.
+le chevauchement est partiel ; toutes ses valeurs restent conservées. Après cette
+étape, seuls les dossiers DN concurrents font l'objet d'une sélection
+supplémentaire par mesure. À préleveur, point, nature, paramètre, profondeur
+et détail de suivi identiques, le dossier vérifié est prioritaire, puis le
+dernier dépôt. Les mesures entières conservées sont publiées par le mécanisme
+de récupération des séries natives. Les originaux et les arbitrages manuels
+sont préservés. Un changement de vérification recalcule la sélection.
 
 ### Récupérer les valeurs sans conflit
 
 `recover-native-overlaps.js` reprend une liste explicite de séries Réunion DN
-acceptées, rejetées pour `OVERLAPPING_SERIES`. Un snapshot privé est produit avec
+écartées pour `OVERLAPPING_SERIES`. Vérifier notamment les fichiers d’un
+même dossier qui se recouvrent seulement à la limite du mois ou du semestre.
+Contrôler le point et la période de chaque pièce avant sélection. Pour les
+dossiers en instruction ou en construction, le statut importé doit encore
+correspondre à DN. Aucune décision de vérification ne change. Les refus,
+retraits et classements sans suite restent exclus. Un snapshot privé est produit avec
 `captureNativeOverlapSnapshot`, puis comparé à l'état courant en simulation.
 Chaque valeur est comparée aux publications existantes et à toute la cohorte :
 seuls les intervalles entièrement disjoints sont publiés. Les doublons strictement
@@ -223,14 +233,20 @@ localement et les migrations Prisma appliquées avant les imports.
    l’usager restent dans l’archive et sont exclus des écrans et des données PE.
    Les dossiers acceptés expirés conservent leur décision historique, avec le
    motif d’archivage. Les suppressions sans contenu récupérable sont inventoriées.
-   La sélection `--source-policy accepted` est appliquée par défaut et est la
-   seule autorisée : les autres statuts DN restent archivés, sans enregistrement
-   applicatif ni déclaration PE.
+   La sélection par défaut `--source-policy verification` conserve les acceptés
+   (vérifiés), les dossiers en instruction (non vérifiés) et ceux en construction
+   (à clarifier). Les refus, classements sans suite, dossiers archivés et
+   suppressions demandées ou en attente restent hors PE. Une expiration
+   documentée conserve la décision d'acceptation. Le mode `accepted` reste
+   disponible pour les anciennes simulations. La vérification emploie la même
+   sélection. Le fichier d’origine et les anomalies sont conservés même sans
+   ligne exploitable. Le parseur v2 en mode historique conserve les valeurs
+   numériques hors limites. Une nouvelle version impose une préparation neuve.
    Reprendre avec `--apply` et un nouveau rapport
    pour importer. Les dossiers sans déclarant restent dans
    `ExternalDeclarationRecord` ; aucun compte fictif n'est créé. Cette sélection
    de l'historique ne limite pas les futurs dépôts : les deux formats Réunion
-   sont ouverts aux 244 préleveurs par l'étape `enable-local-formats.js`
+   sont ouverts aux préleveurs du référentiel par l'étape `enable-local-formats.js`
    décrite ci-dessous, indépendamment du statut de leurs anciens dossiers.
 8. `verify-history.js --archive <archive> --prepared <archive>/prepared-01 --target-env <archive>/runtime/target-local.env --report <archive>/history-verification.json`
    relit les objets S3 et contrôle les empreintes, associations, complétude,
@@ -301,7 +317,7 @@ La vérification locale, le déploiement et le décommissionnement restent trois
 
 ### Formats des futurs dépôts
 
-La décision de reprise est de proposer les **deux formats Réunion aux 244
+La décision de reprise est de proposer les **deux formats Réunion à tous les
 préleveurs** du référentiel validé, même si leurs dossiers historiques ne sont
 pas acceptés. L'archivage d'un dossier ne supprime pas l'accès aux futurs dépôts.
 
@@ -314,19 +330,22 @@ node scripts/reunion/enable-local-formats.js --archive "$reunion_archive" \
   --report "$reunion_archive/formats-simulation.json"
 ```
 
-Le script vérifie les
-244 identités exactes du manifeste. Reprendre avec `--apply` et un rapport neuf,
-puis rejouer : 488 liens actifs sont attendus, sans doublon ni modification
-des autres formats ou droits, et le rejeu doit annoncer zéro changement.
+Le script vérifie les identités du manifeste. Reprendre avec `--apply` et
+un rapport neuf. Le rejeu doit annoncer zéro changement et deux liens actifs
+par préleveur, sans doublon ni modification des autres formats ou droits.
+Le manifeste initial comportait 244 préleveurs et 488 liens. La reprise
+de décembre porte ces nombres à 245 et 490.
 La cible locale reste celle utilisée par défaut. Une reprise sur testing utilise
 les gardes décrits ci-dessous ; production reste refusée.
 
 ### Reprise sur testing après recette locale
 
 Déployer les migrations API avant l'import historique. Conserver les décisions
-de la préparation validée : dossiers acceptés uniquement, dossiers supprimés à
-la demande des usagers et autres statuts en archive, identités non résolues sans
-attribution. Les scripts n'envoient aucun courriel et ne démarrent aucun worker.
+de la préparation validée et les identités non résolues sans attribution.
+Une décision de vérification prise dans PE est prioritaire au rejeu. Les
+événements DN portent la date réelle et l'auteur du traitement correspondant
+quand ces informations sont documentées. Le champ `createdAt` de l'événement
+indique la date de reprise. Les scripts n'envoient aucun courriel et ne démarrent aucun worker.
 
 L'environnement cible doit conserver l'URL PostgreSQL native de testing avec
 `sslmode=verify-full` et son chemin de CA runtime. `--tunnel-port` change seulement
@@ -347,13 +366,18 @@ séparément `testing-declarations`, dans la région fr-par avec versioning acti
    `access-apply` : sauvegarde de la même cible, empreinte vérifiée et restauration
    réconciliée. L'état courant et les sources doivent encore correspondre à la
    simulation ; sinon, refaire une simulation avant toute écriture.
+   La dernière partie d’un dossier peut prendre plusieurs minutes pour
+   réconcilier les mesures et publier les totaux. La commande lui accorde
+   quinze minutes. En cas d’interruption, refaire la simulation sur la même
+   préparation. Le rejeu vérifie les empreintes des parties déjà reçues et
+   reprend au premier élément manquant sans effacer les décisions.
 5. Vérifier chaque préparation avec `verify-history.js` et les mêmes options de
    cible. Refaire une simulation puis une application de rejeu : aucun nouveau
    dossier ni aucune mise à jour ne sont attendus.
 6. Exécuter `enable-local-formats.js` avec `--target testing`, les mêmes options
    de transport, la date d'effet validée et une simulation neuve. L'application
    exige également simulation, confirmation et preuve de sauvegarde. Rejouer
-   pour vérifier les 488 liens et zéro ajout, sans modification des autres droits.
+   pour vérifier les deux liens par préleveur et zéro ajout, sans modification des autres droits.
 
 Les rapports incluent une empreinte liant cible, source et plan. Ne pas réutiliser
 les rapports de recette locale comme autorisation d'application sur testing.

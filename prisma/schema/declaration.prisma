@@ -39,6 +39,10 @@ model Declaration {
   withdrawnAt DateTime?
   withdrawnByUserId String? @db.Uuid
 
+  verificationStatus   DeclarationVerificationStatus @default(NON_VERIFIE)
+  verificationRevision Int                           @default(0)
+  verificationEvents   DeclarationVerificationEvent[]
+
   processingStatus       DeclarationProcessingStatus  @default(CREATED)
   processingJobId        String?                      @db.Text
   processingAttemptCount Int                          @default(0)
@@ -56,8 +60,38 @@ model Declaration {
   @@index([waterWithdrawalType])
   @@index([consolidatedAt])
   @@index([processingStatus])
+  @@index([verificationStatus, createdAt, id])
   @@index([processingQueuedAt])
   @@index([createdAt, id])
+}
+
+enum DeclarationVerificationStatus {
+  NON_VERIFIE
+  A_CLARIFIER
+  VERIFIE
+}
+
+// Private, append-only record. A DN decision can predate its import by years.
+// Keep the original label even if the agent later changes name or loses access.
+model DeclarationVerificationEvent {
+  id            String      @id @default(uuid()) @db.Uuid
+  declarationId String      @db.Uuid
+  declaration   Declaration @relation(fields: [declarationId], references: [id], onDelete: Cascade)
+  revision      Int
+  action        String
+  previousStatus DeclarationVerificationStatus
+  status         DeclarationVerificationStatus
+  authorUserId   String? @db.Uuid
+  author         String?
+  note           String?
+  origin         String
+  externalId     String?
+  sourceHash     String?
+  batchId        String?
+  occurredAt     DateTime?
+  createdAt      DateTime @default(now())
+
+  @@unique([declarationId, revision])
 }
 
 enum DeclarationDataSourceType {
@@ -105,6 +139,7 @@ model DeclarationFile {
   filename String
 
   storageKey String
+  validationReport Json?
 
   createdAt DateTime @default(now())
 

@@ -1,13 +1,14 @@
 import {readFile, realpath} from 'node:fs/promises'
 import path from 'node:path'
 import {normalizeEmail} from '../../../lib/util/email.js'
+import {COLLECTION_CAMPAIGN_TYPE, DROPT_CAMPAIGN_SOURCE_ID} from '../../../lib/validation/collection-campaigns.js'
 import {referenceIdentity, validateManifest} from './apply-epidropt.js'
 import {digest, stableId, SCOPE} from './epidropt.js'
 import {getTransactionTimeoutMs} from './import-options.js'
 
 export const COLLECTEUR_SOURCE_ID = 'dropt-epidropt:collecteur:ougc-dropt'
-export const CAMPAIGN_SOURCE_ID = 'dropt-epidropt:campaign:index-needs:2026-2027'
-export const CAMPAIGN_TYPE = 'DROPT_INDEX_NEEDS_2026_2027'
+export const CAMPAIGN_SOURCE_ID = DROPT_CAMPAIGN_SOURCE_ID
+export const CAMPAIGN_TYPE = COLLECTION_CAMPAIGN_TYPE
 const DEFAULT_NAME = 'Collecte des index et des besoins 2025–2027'
 const stateDigest = value => digest(JSON.parse(JSON.stringify(value)))
 const requireCondition = (condition, message) => { if (!condition) throw new Error(message) }

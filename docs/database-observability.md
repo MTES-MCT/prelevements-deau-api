@@ -159,6 +159,21 @@ node scripts/backfill-chunk-value-summaries.js --environment testing
 node scripts/backfill-chunk-value-summaries.js --environment testing --apply --batch-size 25 --max-batches 1000
 ```
 
+Pour les graphiques, ajouter `--daily-only` à ces deux commandes. Ce mode
+reprend les lots `GENERIC` dont le résumé est absent, invalide ou périmé.
+Parmi les résumés v1 déjà valides, il sélectionne les séries natives instantanées
+et les débits ou volumes classiques avec plus de valeurs que de jours couverts.
+Il conserve les groupes v1 et laisse les séries de compteurs `METER` intactes.
+
+Le champ `daily` contient le nombre de mesures, la somme, les bornes et un
+indicateur de doublon par jour pour une seule métrique, unité et fréquence.
+Les instants natifs suivent le calendrier de La Réunion. Pour les séries
+classiques, le jour UTC correspond à la fin du débit ou au début du volume,
+dont la période doit tenir dans un seul jour. Un lot incompatible conserve
+`daily` à `NULL` et `dailyChecked` à `true` après contrôle. La lecture utilise alors
+les valeurs brutes. Une modification de `nativeTemporal`, de `valueType` ou de
+la stratégie de calcul invalide aussi le résumé.
+
 La commande vérifie l'URL native, le certificat TLS, puis l'identité connectée.
 Pour une connexion par tunnel, le wrapper d'exploitation doit effectuer ces
 mêmes contrôles et peut appeler `backfillChunkValueSummaries` avec son client

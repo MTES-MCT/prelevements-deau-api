@@ -7,6 +7,7 @@ import {
   ZONE_AGENT_MANAGEMENT_PERMISSIONS,
   ZONE_PERMISSION_CODE_SET,
   ZONE_PERMISSION_CODES,
+  hasLegacyZoneAdminPermissions,
   getMissingPermissionDependencies
 } from '../lib/constants/zone-permissions.js'
 import {activeWindowWhere} from '../lib/models/point-prelevement.js'
@@ -100,7 +101,7 @@ for (const assignment of assignments) {
     })
   }
 
-  const shouldBeLegacyAdmin = codes.length === ZONE_PERMISSION_CODES.length
+  const shouldBeLegacyAdmin = hasLegacyZoneAdminPermissions(codes)
   if (assignment.isAdmin !== shouldBeLegacyAdmin) {
     compatibilityDrifts.push({
       assignmentId: assignment.id,

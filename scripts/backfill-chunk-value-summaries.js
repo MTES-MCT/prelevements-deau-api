@@ -11,7 +11,7 @@ import {backfillChunkValueSummaries} from './lib/chunk-value-summary-backfill.js
 const {values} = parseArgs({options: {
   environment: {type: 'string'}, apply: {type: 'boolean', default: false},
   'batch-size': {type: 'string', default: '25'}, 'max-batches': {type: 'string', default: '1000'},
-  after: {type: 'string'}
+  after: {type: 'string'}, 'daily-only': {type: 'boolean', default: false}
 }})
 const guards = {
   testing: [validateTestingAdminDatabaseUrl, assertConnectedTestingAdminDatabase],
@@ -26,7 +26,7 @@ try {
   await client.connect()
   await guards[1](client)
   const report = await backfillChunkValueSummaries(client, {
-    apply: values.apply, batchSize: Number(values['batch-size']), maxBatches: Number(values['max-batches']),
+    dailyOnly: values['daily-only'], apply: values.apply, batchSize: Number(values['batch-size']), maxBatches: Number(values['max-batches']),
     after: values.after ?? null, onProgress: progress => console.log(JSON.stringify({event: 'committed-batch', ...progress}))
   })
   console.log(JSON.stringify({event: 'summary', ...report}))

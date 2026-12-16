@@ -128,7 +128,12 @@ integration('arbitrage DN : les rejeux natifs du perdant et du gagnant conserven
     await ingest(declaration, newSeries)
     t.is((await client.chunk.findUniqueOrThrow({where: {id: result.publications[0].chunk.id}})).instructionStatus, 'VALIDATED')
     t.is((await client.source.findUniqueOrThrow({where: {id: winner.sourceId}})).metadata.totalWaterVolumeWithdrawn, 119)
-    await ingest(declaration, series('new', [[4, 40]]))
+    const revised = series('new', [[4, 40]])
+    await t.throwsAsync(ingestDeclarationSeries({declarationId: declaration.id, client,
+      data: {nativeTemporal: true, batch: {id: randomBytes(16).toString('hex'), index: 0, total: 1}, series: [revised]},
+      processingMetadata: {provenance: 'DN', historicalAccepted: true}, logger}), {message: /Série DN déjà arbitrée/})
+    t.is((await client.chunk.findUniqueOrThrow({where: {id: result.publications[0].chunk.id}})).instructionStatus, 'VALIDATED')
+    await ingest(declaration, revised)
     const child = await client.chunk.findUniqueOrThrow({where: {id: result.publications[0].chunk.id}})
     t.is(child.instructionStatus, 'REJECTED')
     t.true(child.metadata.superseded)
