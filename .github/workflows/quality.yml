@@ -61,7 +61,7 @@ jobs:
         working-directory: api
     services:
       postgres:
-        image: postgis/postgis:17-3.5
+        image: mirror.gcr.io/postgis/postgis:17-3.5@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
         env:
           POSTGRES_USER: security_tests
           POSTGRES_PASSWORD: security_tests_only
@@ -71,7 +71,7 @@ jobs:
           --health-cmd "pg_isready -U security_tests -d security_tests"
           --health-interval 5s --health-timeout 5s --health-retries 12
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
