@@ -1,5 +1,5 @@
 import test from 'ava'
-import {archiveDisposition, deletionInventory, dnDecision} from '../../../lib/declaration-importer/dn-status.js'
+import {archiveDisposition, deletionInventory, dnDeclarationComment, dnDecision} from '../../../lib/declaration-importer/dn-status.js'
 import {selectDnReadings} from '../../../lib/services/declaration-conflicts.js'
 
 const date = '2026-07-12T19:31:08+04:00'
@@ -7,6 +7,20 @@ function record(state, overrides = {}) {
   return {externalId: '80149:1', sourceStatus: state, payload: {rawDossier: {number: 1, state,
     dateTraitement: date, datePassageEnInstruction: date, datePassageEnConstruction: date, ...overrides}}}
 }
+test('le numéro DN complète le commentaire sans le remplacer ni le dupliquer au rejeu', t => {
+  const externalId = '80149:12345'
+  const reference = 'Dossier DN n°12345'
+  for (const empty of [null, undefined, ' ', 'Dossier historique DN 80149:12345']) {
+    t.is(dnDeclarationComment(externalId, empty), reference)
+  }
+  const original = 'Arrêt de la pompe\nCompteur 123456'
+  const expected = `${original}\n${reference}`
+  t.is(dnDeclarationComment(externalId, original), expected)
+  t.is(dnDeclarationComment(externalId, original + '\n'), expected)
+  t.is(dnDeclarationComment(externalId, expected), expected)
+  t.is(dnDeclarationComment(externalId, 'Voir le dossier 12345.'), 'Voir le dossier 12345.')
+})
+
 test('DN verification maps documented decisions and preserves original dates', t => {
   const traitements = [{state: 'refuse', dateTraitement: date, emailAgentTraitant: 'wrong@example.test'},
     {state: 'accepte', dateTraitement: '2026-07-12T15:31:08Z', emailAgentTraitant: 'reviewer@example.test'}]

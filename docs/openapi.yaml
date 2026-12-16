@@ -1324,7 +1324,7 @@ paths:
       summary: Préparer un dépôt de fichiers
       description: >-
         Un déclarant autorisé à déposer au moins un format peut anticiper le démarrage du scanner.
-        Cette opération facultative ne prend aucun fichier. Chaque dépôt effectue sa propre analyse antivirus.
+        Cette opération facultative ne prend aucun fichier et ne vaut jamais analyse antivirus.
       security: [{BearerAuth: []}]
       responses:
         '204':
@@ -1343,7 +1343,11 @@ paths:
         Les anciens formats restent acceptés ; les lignes ambiguës sont conservées
         pour rapprochement, sans attribution arbitraire à une exploitation.
         Chaque nouveau fichier est analysé par ClamAV avant enregistrement.
-        Les fichiers des formats Réunion sont contrôlés de nouveau à la soumission.
+        Pour les formats Réunion, l’API vérifie à nouveau les droits et l’empreinte de chaque fichier.
+        Elle peut réutiliser une seule fois les contrôles antivirus et métier réussis lors de la
+        prévalidation depuis moins de cinq minutes, pour le même fichier, la même session,
+        le même déclarant et la même version du format, tant que les signatures restent valides.
+        À défaut, elle effectue les deux contrôles à la soumission.
         Une erreur dans un seul fichier bloque toute la déclaration (422).
         Tout le dépôt est refusé si un fichier est infecté ou ne peut pas être entièrement
         analysé (422), ou si le scanner est indisponible ou dépasse 180 secondes (503).
