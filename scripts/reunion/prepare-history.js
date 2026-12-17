@@ -26,8 +26,9 @@ async function collection(root, manifest, name) {
   if (digest(bytes) !== file.sha256) throw new Error('Collection archivée modifiée')
   return bytes.toString('utf8').trim().split('\n').filter(Boolean).map(line => BSON.EJSON.parse(line))
 }
-async function savePart(destination, number, result) {
+async function savePart(destination, number, result, originalKey) {
   const part = {data: {nativeTemporal: true, conflictPolicy: 'SKIP_NEW_CHUNK', series: result.series}, errors: result.errors}
+  if (result.nativeColumns?.length) part.data.nativeFiles = [{storageKey: originalKey, columns: result.nativeColumns}]
   const bytes = `${JSON.stringify(part)}\n`
   const checksum = digest(bytes)
   const relativePath = `parts/${checksum}.json`
@@ -112,7 +113,7 @@ async function prepareDossier({number, legacy, raw, sourceFiles, objectByKey, le
       if (labels.length) series.metadata.associatedPoints = labels
     }
     if (isSheet) file.validationReport = historicalDiagnostics(getReunionDiagnostics(result))
-    const part = await savePart(destination, number, result)
+    const part = await savePart(destination, number, result, storageKey)
     parsedFiles.push(part.descriptor); parsedLedger.push(part.ledger)
     const issue = errorSummary(result.errors, file)
     if (issue) issues.push(issue)

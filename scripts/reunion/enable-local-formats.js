@@ -9,8 +9,8 @@ import {reservePrivateReport} from './lib/access-cli.js'
 import {historyTarget, historyPlanHash, assertHistorySimulation, HISTORY_TARGET_OPTIONS, historyTargetArguments} from './lib/history-target.js'
 
 const FORMATS = [
-  {code: 'reunion_camion_citerne', name: 'Réunion — camion citerne'},
-  {code: 'reunion_multi_param', name: 'Réunion — suivi des prélèvements'}
+  {code: 'reunion_camion_citerne', name: 'Réunion – camion citerne'},
+  {code: 'reunion_multi_param', name: 'Réunion – suivi détaillé'}
 ]
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 

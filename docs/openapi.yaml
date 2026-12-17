@@ -43,6 +43,9 @@ paths:
   /exports/options:
     get:
       operationId: getDataExportOptions
+      parameters:
+        - {in: query, name: filter, description: Recherche limitée aux droits sur les données brutes, schema: {type: string, enum: [points, preleveurs]}}
+        - {in: query, name: q, schema: {type: string, maxLength: 120}}
       summary: Obtenir les options de ses exports
       description: Les zones de mesures et les zones Agence dépendent de droits territoriaux distincts. Le millésime est l’année de clôture de la campagne en octobre.
       security: [{BearerAuth: []}]
@@ -54,6 +57,9 @@ paths:
               schema:
                 type: object
                 properties:
+                  parameters: {type: array, items: {type: object, properties: {value: {type: string}, label: {type: string}}}}
+                  items: {type: array, maxItems: 50, items: {type: object, properties: {value: {type: string, format: uuid}, label: {type: string}}}}
+                  hasMore: {type: boolean}
                   zones: {$ref: '#/components/schemas/ExportZoneOptions'}
                   agency:
                     type: object
@@ -108,6 +114,9 @@ paths:
                     endDate: {type: string, format: date}
                     zoneIds: {type: array, items: {type: string, format: uuid}}
                     usageIds: {type: array, items: {type: string, format: uuid}}
+                    pointIds: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+                    preleveurIds: {type: array, uniqueItems: true, items: {type: string, format: uuid}}
+                    metricTypeCodes: {type: array, uniqueItems: true, items: {type: string}}
                     sandreZoneIds: {type: array, items: {type: string, format: uuid}}
                     waterBodyTypes: {type: array, items: {type: string}}
                     includeMeterReadings: {type: boolean}
@@ -1955,15 +1964,52 @@ paths:
     get:
       tags: [Sources]
       operationId: listNativeValues
-      summary: Lire les valeurs originales par page
+      summary: Lire les valeurs originales par page ou consulter la courbe
       description: Réservé aux agents autorisés et au déclarant ou collecteur autorisé à lire cette déclaration. Décimales exactes sous forme de chaînes, périodes UTC natives, remarque et provenance conservées. Une mesure instantanée a un début égal à sa fin.
       parameters:
         - $ref: '#/components/parameters/SourceId'
         - $ref: '#/components/parameters/ChunkId'
+        - {name: view, in: query, schema: {type: string, enum: [chart]}, description: Aperçu sans pagination de 1 200 mesures au plus avec extrêmes et ruptures de continuité et jusqu’à 100 mesures commentées supplémentaires.}
         - {name: cursor, in: query, schema: {type: string, format: uuid}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
       responses:
-        '200': {description: "Enveloppe success/data contenant data (valeurs), total et nextCursor (null en fin)"}
+        '200':
+          description: >-
+            Enveloppe success/data contenant data (valeurs), total et nextCursor (null en fin de pagination).
+            Avec view=chart, les remarques identiques consécutives sont regroupées sur le premier
+            relevé de chaque plage. Un relevé sans remarque ou une interruption de la série termine la plage.
+            Les 100 premiers groupes sont affichés, les autres restent disponibles en lecture paginée.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      total: {type: integer, minimum: 0}
+                      nextCursor: {type: [string, 'null'], format: uuid}
+                      omittedRemarks:
+                        type: integer
+                        minimum: 1
+                        description: Nombre de groupes de remarques omis du graphique, si la limite est dépassée.
+                      data:
+                        type: array
+                        maxItems: 1300
+                        items:
+                          type: object
+                          properties:
+                            periodStart: {type: string, format: date-time}
+                            periodEnd: {type: string, format: date-time}
+                            value: {type: string}
+                            segment: {type: integer, minimum: 0}
+                            remark: {type: [string, 'null']}
+                            remarkEnd:
+                              type: string
+                              format: date-time
+                              description: Début du dernier relevé portant la même remarque dans une plage de plusieurs mesures.
+                            remarkCount: {type: integer, minimum: 2}
         default: {$ref: '#/components/responses/Error'}
   /chunks/{chunkId}/instruction:
     post:
@@ -3805,6 +3851,17 @@ paths:
                   required: [conflictPolicy, series]
                   properties:
                     nativeTemporal: {type: boolean, description: "Réservé aux formats Réunion natifs; conserve valeurs décimales et périodes originales."}
+                    nativeFiles:
+                      type: array
+                      description: Descriptions des classeurs Réunion, une fois par fichier, y compris les colonnes sans mesure.
+                      items:
+                        type: object
+                        required: [fileId, columns]
+                        properties:
+                          fileId: {$ref: '#/components/schemas/Uuid'}
+                          columns:
+                            type: array
+                            items: {$ref: '#/components/schemas/NativeColumn'}
                     batch:
                       type: object
                       description: Parties séquentielles de taille bornée. La source reste PROCESSING et non publiée jusqu'à la dernière partie. Rejeu identique idempotent; ordre ou contenu contradictoire retourne 409.
@@ -6059,19 +6116,45 @@ components:
     VerificationStatus:
       type: string
       enum: [NON_VERIFIE, A_CLARIFIER, VERIFIE]
+    NativeColumn:
+      type: object
+      description: En-têtes du fichier de suivi Réunion (lignes 2 à 10). Les dates lisibles sont au format AAAA-MM-JJ, les autres valeurs conservent leur texte.
+      required: [sheet, column, originalParameter, originalValueType, frequency, unit, detailPointSuivi, profondeur, dateDebut, dateFin, commentaire, hasValues]
+      properties:
+        sheet: {type: string}
+        column: {type: integer, minimum: 3, maximum: 9}
+        originalParameter: {type: string}
+        originalValueType: {type: string}
+        frequency: {type: string}
+        unit: {type: string}
+        detailPointSuivi: {type: string}
+        profondeur: {type: string}
+        dateDebut: {type: string}
+        dateFin: {type: string}
+        commentaire: {type: string}
+        hasValues: {type: boolean}
     DeclarationFileDiagnostics:
       type: object
       properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        nativeColumns:
+          type: array
+          description: Colonnes du classeur, réservées au détail avec accès au fichier.
+          items: {$ref: '#/components/schemas/NativeColumn'}
         filename: {type: string}
         validationReport:
           type: [object, 'null']
           properties:
             version: {type: string}
+            compact:
+              type: boolean
+              description: Les anomalies répétées sont regroupées. La première cellule et le nombre total d’occurrences sont indiqués si disponibles.
             errors:
               type: array
               items:
                 type: object
                 properties:
+                  count: {type: integer, minimum: 1, description: Nombre d’occurrences représentées par cette entrée.}
                   code: {type: string}
                   severity: {type: string, enum: [error, warning]}
                   message: {type: string}
@@ -6179,6 +6262,27 @@ components:
       additionalProperties: true
       properties:
         id: {$ref: '#/components/schemas/Uuid'}
+        nativeParameters:
+          type: array
+          description: Paramètres, sens et unités des mesures visibles dans les fiches, la liste agent (summary) et le flux Mes déclarations. Concerne tous les dépôts de fichiers SPREADSHEET, hors saisies rapides et télérelèves. Les séries vides ou rejetées et les volumes déduits des index sont exclus.
+          uniqueItems: true
+          items:
+            type: object
+            required: [parameter, flowType, unit]
+            additionalProperties: false
+            properties:
+              parameter: {type: string}
+              unit: {type: [string, 'null']}
+              flowType:
+                oneOf:
+                  - {type: string, enum: [PRELEVEMENT, REJET]}
+                  - {type: 'null'}
+        declaration:
+          type: object
+          properties:
+            files:
+              type: array
+              items: {$ref: '#/components/schemas/DeclarationFileDiagnostics'}
         type: {type: string}
         name: {type: string}
         metadata:
@@ -6200,6 +6304,35 @@ components:
             type: object
             additionalProperties: true
             properties:
+              seriesKey:
+                type: [string, 'null']
+                description: Clé de série permettant de reconnaître, pour un même point, la version de suivi détaillé Réunion remplacée par une sélection DN (suffixe « :dn-selection »).
+              sourceFileIds:
+                type: array
+                description: Identifiants PE des fichiers autorisés à l’origine de cette série Réunion.
+                items: {$ref: '#/components/schemas/Uuid'}
+              nativeColumn: {$ref: '#/components/schemas/NativeColumn'}
+              singleMeasurement:
+                type: object
+                description: Mesure déclarée unique de cette série native. Disponible sur la fiche seulement. Les dates sont en UTC et la fin est exclusive pour les périodes. Pour un instant, les deux dates sont égales.
+                required: [value, periodStart, periodEnd]
+                additionalProperties: false
+                properties:
+                  value: {type: string, description: Valeur décimale exacte.}
+                  periodStart: {type: string, format: date-time}
+                  periodEnd: {type: string, format: date-time}
+                  unit: {type: string}
+                  remark: {type: string}
+              nativeStats:
+                type: object
+                description: Statistiques des mesures de la série visible sur la fiche de suivi détaillé Réunion. Absentes pour les volumes et les séries vides.
+                required: [min, max, avg, first, last]
+                properties:
+                  min: {type: number}
+                  max: {type: number}
+                  avg: {type: number, description: Moyenne arithmétique des mesures.}
+                  first: {type: number, description: Première valeur chronologique.}
+                  last: {type: number, description: Dernière valeur chronologique.}
               quickReadingHistory:
                 type: object
                 description: Historique récent des index déclarés et des volumes saisis ou calculés accessibles pour ce point, ce préleveur, cette exploitation et ce compteur. Une saisie rapide ordinaire d’index ou de volume inclut ces deux types de données jusqu’au jour du relevé ou au dernier jour inclus du volume.

@@ -382,6 +382,33 @@ séparément `testing-declarations`, dans la région fr-par avec versioning acti
 Les rapports incluent une empreinte liant cible, source et plan. Ne pas réutiliser
 les rapports de recette locale comme autorisation d'application sur testing.
 
+### Compléter les en-têtes des classeurs DN sur testing
+
+Le script relit les lignes 2 à 10 dans les fichiers de suivi d’origine, y
+compris les commentaires des colonnes sans mesure. Il vérifie l’empreinte
+SHA-256 de chaque pièce et renseigne uniquement les descriptions manquantes
+dans `NativeFileDescription`. Il refuse de remplacer une description différente.
+Les séries, les valeurs et les décisions de vérification restent inchangées.
+
+Après compilation de l’orchestrateur, simuler un dossier avec l’identifiant
+de source de la page agent et un rapport privé neuf hors Git.
+
+```sh
+node scripts/reunion/backfill-file-descriptions.js \
+  --target testing --target-env "$TARGET_ENV" --tunnel-port "$TUNNEL_PORT" \
+  --parser-module "$ORCH/dist/src/connectors/reunion.js" \
+  --source-id "$SOURCE_ID" --report "$PRIVATE_DIR/simulation.json"
+```
+
+Pour parcourir tous les dossiers, remplacer `--source-id` et sa valeur par
+`--after start`. Passer ensuite la valeur de `nextCursor` à `--after` jusqu’à
+obtenir `null`. La limite est de 50 pièces par défaut, réglable de 1 à 100
+avec `--limit`, dans la limite de 500 Mo par lot et de 50 Mo par fichier.
+Chaque lot exige sa propre simulation. Une application nécessite la migration
+des descriptions, un nouveau chemin `--report` et les quatre options de
+l’étape 4 ci-dessus. Un second passage sur les mêmes pièces doit afficher
+`changes` à zéro.
+
 ### Limites de lecture des données natives
 
 La lecture brute `GET /series/:seriesId/values` accepte au plus 50 000 valeurs

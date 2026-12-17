@@ -140,12 +140,20 @@ model DeclarationFile {
 
   storageKey String
   validationReport Json?
+  nativeDescription NativeFileDescription?
 
   createdAt DateTime @default(now())
 
   @@unique([storageKey])
   @@index([declarationId])
   @@index([type])
+}
+
+// Chargé uniquement dans le détail d'une déclaration avec accès au fichier.
+model NativeFileDescription {
+  fileId  String          @id @db.Uuid
+  file    DeclarationFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  columns Json
 }
 
 model DeclarationType {
